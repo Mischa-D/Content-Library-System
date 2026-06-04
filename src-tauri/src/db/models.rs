@@ -2,6 +2,18 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
 #[derive(Debug, Serialize, Deserialize, FromRow)]
+pub struct Asset {
+    pub id: i64,
+    pub content_hash: String,
+    pub mime_type: String,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub file_size_bytes: i64,
+    pub storage_path: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, FromRow)]
 pub struct Item {
     pub id: i64,
     pub url: String,
@@ -9,6 +21,7 @@ pub struct Item {
     pub media_type: String,
     pub created_at: String,
     pub source: String,
+    pub preview_asset_id: Option<i64>,
 }
 
 #[derive(Debug, Serialize, Deserialize, FromRow)]
@@ -31,4 +44,12 @@ pub struct NewItem {
     pub title: String,
     pub media_type: String,
     pub source: String,
+    pub preview_asset_id: Option<i64>,
 }
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Metadata {
+    pub title: String,
+    pub preview_asset_id: Option<i64>,
+}
+

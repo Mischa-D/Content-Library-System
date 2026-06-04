@@ -2,15 +2,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod db;
+mod storage;
 
 use db::connection::establish_connection;
 use db::migrations::run_migrations;
 use db::repository::Storage;
+use storage::AssetManager;
 
 use std::sync::Arc;
+use std::path::PathBuf;
 
 pub struct AppState {
     pub storage: Arc<Storage>,
+    pub asset_manager: Arc<AssetManager>,
 }
 
 #[tokio::main]
@@ -21,10 +25,14 @@ async fn main() {
         .await
         .expect("Failed to run database migrations");
 
-    let storage = Arc::new(Storage::new(Arc::new(pool)));
+    // Setup asset manager
+    let app_data_dir = PathBuf::from("app_data");
+    let asset_manager = Arc::new(AssetManager::new(app_data_dir));
+
+    let storage = Arc::new(Storage::new(Arc::new(pool), Arc::clone(&asset_manager)));
 
     tauri::Builder::default()
-        .manage(AppState { storage })
+        .manage(AppState { storage, asset_manager })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1,6 +1,24 @@
 use sqlx::SqlitePool;
 
 pub async fn run_migrations(pool: &SqlitePool) -> Result<(), sqlx::Error> {
+    // Assets table
+    sqlx::query(
+        r#"
+        CREATE TABLE IF NOT EXISTS assets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            content_hash TEXT NOT NULL UNIQUE,
+            mime_type TEXT NOT NULL,
+            width INTEGER,
+            height INTEGER,
+            file_size_bytes INTEGER NOT NULL,
+            storage_path TEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        "#,
+    )
+    .execute(pool)
+    .await?;
+
     sqlx::query(
         r#"
         CREATE TABLE IF NOT EXISTS items (
@@ -9,7 +27,9 @@ pub async fn run_migrations(pool: &SqlitePool) -> Result<(), sqlx::Error> {
             title TEXT NOT NULL,
             media_type TEXT NOT NULL,
             source TEXT NOT NULL,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            preview_asset_id INTEGER,
+            FOREIGN KEY(preview_asset_id) REFERENCES assets(id) ON DELETE SET NULL
         );
         "#,
     )
@@ -85,7 +105,16 @@ pub async fn run_migrations(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     sqlx::query("CREATE INDEX IF NOT EXISTS idx_items_created_at ON items(created_at);")
         .execute(pool)
         .await?;
+    sqlx::query("CREATE INDEX IF NOT EXISTS idx_items_preview_asset_id ON items(preview_asset_id);")
+        .execute(pool)
+        .await?;
     sqlx::query("CREATE INDEX IF NOT EXISTS idx_tags_name ON tags(name);")
+        .execute(pool)
+        .await?;
+    sqlx::query("CREATE INDEX IF NOT EXISTS idx_assets_content_hash ON assets(content_hash);")
+        .execute(pool)
+        .await?;
+    sqlx::query("CREATE INDEX IF NOT EXISTS idx_assets_created_at ON assets(created_at);")
         .execute(pool)
         .await?;
 

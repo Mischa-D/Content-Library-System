@@ -6,6 +6,8 @@ pub enum StorageError {
     NotFound,
     Duplicate,
     InvalidReference,
+    InvalidAsset(String),
+    IoError(String),
 }
 
 pub type StorageResult<T> = Result<T, StorageError>;
@@ -15,3 +17,10 @@ impl From<SqlxError> for StorageError {
         StorageError::Database(error)
     }
 }
+
+impl From<std::io::Error> for StorageError {
+    fn from(error: std::io::Error) -> Self {
+        StorageError::IoError(error.to_string())
+    }
+}
+
