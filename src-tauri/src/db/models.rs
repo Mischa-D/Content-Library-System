@@ -47,9 +47,4 @@ pub struct NewItem {
     pub preview_asset_id: Option<i64>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-pub struct Metadata {
-    pub title: String,
-    pub preview_asset_id: Option<i64>,
-}
 

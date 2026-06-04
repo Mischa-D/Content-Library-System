@@ -2,15 +2,18 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod db;
+mod metadata_fetcher;
+mod service;
 mod storage;
 
 use db::connection::establish_connection;
 use db::migrations::run_migrations;
 use db::repository::Storage;
+use service::*;
 use storage::AssetManager;
 
-use std::sync::Arc;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 pub struct AppState {
     pub storage: Arc<Storage>,
@@ -32,7 +35,20 @@ async fn main() {
     let storage = Arc::new(Storage::new(Arc::new(pool), Arc::clone(&asset_manager)));
 
     tauri::Builder::default()
-        .manage(AppState { storage, asset_manager })
+        .manage(AppState {
+            storage,
+            asset_manager,
+        })
+        .invoke_handler(tauri::generate_handler![
+            add_item_manual,
+            remove_item,
+            get_collections,
+            get_items,
+            search_items,
+            update_tags,
+            create_collection,
+            delete_collection,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

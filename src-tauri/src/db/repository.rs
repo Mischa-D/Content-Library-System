@@ -4,6 +4,15 @@ use crate::db::connection::DbPool;
 use crate::db::errors::{StorageError, StorageResult};
 use crate::db::models::{Asset, Collection, Item, NewItem, Tag};
 use crate::storage::AssetManager;
+use sqlx::{QueryBuilder, Sqlite};
+
+#[derive(Debug, sqlx::FromRow)]
+struct CollectionWithCount {
+    pub id: i64,
+    pub name: String,
+    pub description: Option<String>,
+    pub item_count: i64,
+}
 
 pub struct Storage {
     pool: Arc<DbPool>,
@@ -16,6 +25,10 @@ impl Storage {
             pool,
             asset_manager,
         }
+    }
+
+    fn is_unique_constraint_error(error: &sqlx::Error) -> bool {
+        matches!(error, sqlx::Error::Database(db_err) if db_err.code().as_deref() == Some("2067"))
     }
 
     pub async fn add_item(&self, item: NewItem) -> StorageResult<Item> {
@@ -36,7 +49,14 @@ impl Storage {
         .bind(&item.source)
         .bind(&item.preview_asset_id)
         .execute(&mut *tx)
-        .await?;
+        .await
+        .map_err(|err| {
+            if Self::is_unique_constraint_error(&err) {
+                StorageError::Duplicate
+            } else {
+                err.into()
+            }
+        })?;
 
         let item_id = result.last_insert_rowid();
         let inserted_item = sqlx::query_as::<_, Item>(
@@ -298,23 +318,30 @@ impl Storage {
         Ok(items)
     }
 
-    pub async fn search_items(&self, query: &str) -> StorageResult<Vec<Item>> {
+    pub async fn search_items(&self, query: &str, limit: i64) -> StorageResult<Vec<Item>> {
         let query = query.trim();
         if query.is_empty() {
             return Ok(Vec::new());
         }
 
-        let pattern = format!("%{}%", query);
+        let pattern = format!("%{}%", query.to_lowercase());
         let items = sqlx::query_as::<_, Item>(
             r#"
-            SELECT id, url, title, media_type, source, created_at, preview_asset_id
-            FROM items
-            WHERE title LIKE ? OR url LIKE ?
-            ORDER BY created_at DESC;
+            SELECT DISTINCT i.id, i.url, i.title, i.media_type, i.source, i.created_at, i.preview_asset_id
+            FROM items i
+            LEFT JOIN item_tags it ON i.id = it.item_id
+            LEFT JOIN tags t ON t.id = it.tag_id
+            WHERE LOWER(i.title) LIKE ?
+               OR LOWER(i.url) LIKE ?
+               OR LOWER(t.name) LIKE ?
+            ORDER BY i.created_at DESC
+            LIMIT ?;
             "#,
         )
         .bind(&pattern)
         .bind(&pattern)
+        .bind(&pattern)
+        .bind(limit)
         .fetch_all(&*self.pool)
         .await?;
 
@@ -356,6 +383,205 @@ impl Storage {
         Ok(collections)
     }
 
+    pub async fn get_collections_with_counts(&self) -> StorageResult<Vec<(Collection, i64)>> {
+        let rows = sqlx::query_as::<_, CollectionWithCount>(
+            r#"
+            SELECT c.id, c.name, c.description, COUNT(ci.item_id) AS item_count
+            FROM collections c
+            LEFT JOIN collection_items ci ON c.id = ci.collection_id
+            GROUP BY c.id
+            ORDER BY c.name ASC;
+            "#,
+        )
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(rows
+            .into_iter()
+            .map(|row| {
+                (
+                    Collection {
+                        id: row.id,
+                        name: row.name,
+                        description: row.description,
+                    },
+                    row.item_count,
+                )
+            })
+            .collect())
+    }
+
+    pub async fn query_items(
+        &self,
+        collection_id: Option<i64>,
+        tag_names: Vec<String>,
+        search: Option<&str>,
+        offset: i64,
+        limit: i64,
+    ) -> StorageResult<Vec<Item>> {
+        let mut builder = QueryBuilder::<Sqlite>::new(
+            "SELECT i.id, i.url, i.title, i.media_type, i.source, i.created_at, i.preview_asset_id FROM items i \
+             LEFT JOIN collection_items ci ON i.id = ci.item_id \
+             LEFT JOIN item_tags it ON i.id = it.item_id \
+             LEFT JOIN tags t ON t.id = it.tag_id \
+             WHERE 1=1 ",
+        );
+
+        if let Some(collection_id) = collection_id {
+            builder
+                .push("AND ci.collection_id = ")
+                .push_bind(collection_id)
+                .push(" ");
+        }
+
+        if let Some(search) = search {
+            let pattern = format!("%{}%", search.to_lowercase());
+            builder
+                .push("AND (LOWER(i.title) LIKE ")
+                .push_bind(pattern.clone())
+                .push(" OR LOWER(i.url) LIKE ")
+                .push_bind(pattern.clone())
+                .push(" OR LOWER(t.name) LIKE ")
+                .push_bind(pattern)
+                .push(") ");
+        }
+
+        if !tag_names.is_empty() {
+            builder.push("AND LOWER(t.name) IN (");
+            for (index, tag_name) in tag_names.iter().enumerate() {
+                if index > 0 {
+                    builder.push(", ");
+                }
+                builder.push_bind(tag_name.to_lowercase());
+            }
+            builder.push(") ");
+        }
+
+        builder.push("GROUP BY i.id ");
+
+        if !tag_names.is_empty() {
+            builder
+                .push("HAVING COUNT(DISTINCT LOWER(t.name)) >= ")
+                .push_bind(tag_names.len() as i64)
+                .push(" ");
+        }
+
+        builder
+            .push("ORDER BY i.created_at DESC ")
+            .push("LIMIT ")
+            .push_bind(limit)
+            .push(" OFFSET ")
+            .push_bind(offset);
+
+        let items = builder
+            .build_query_as::<Item>()
+            .fetch_all(&*self.pool)
+            .await?;
+        Ok(items)
+    }
+
+    pub async fn get_item_collections(&self, item_id: i64) -> StorageResult<Vec<Collection>> {
+        let collections = sqlx::query_as::<_, Collection>(
+            r#"
+            SELECT c.id, c.name, c.description
+            FROM collections c
+            JOIN collection_items ci ON c.id = ci.collection_id
+            WHERE ci.item_id = ?
+            ORDER BY c.name ASC;
+            "#,
+        )
+        .bind(item_id)
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(collections)
+    }
+
+    pub async fn find_tag_by_name_insensitive(&self, name: &str) -> StorageResult<Option<Tag>> {
+        let tag = sqlx::query_as::<_, Tag>(
+            r#"
+            SELECT id, name
+            FROM tags
+            WHERE LOWER(name) = LOWER(?)
+            LIMIT 1;
+            "#,
+        )
+        .bind(name)
+        .fetch_optional(&*self.pool)
+        .await?;
+
+        Ok(tag)
+    }
+
+    pub async fn create_tag(&self, name: &str) -> StorageResult<Tag> {
+        let mut tx = self.pool.begin().await?;
+        let result = sqlx::query(
+            r#"
+            INSERT INTO tags (name)
+            VALUES (?);
+            "#,
+        )
+        .bind(name)
+        .execute(&mut *tx)
+        .await;
+
+        let tag_id = match result {
+            Ok(result) => result.last_insert_rowid(),
+            Err(err) => {
+                if Self::is_unique_constraint_error(&err) {
+                    return Err(StorageError::Duplicate);
+                }
+                return Err(err.into());
+            }
+        };
+
+        let tag = sqlx::query_as::<_, Tag>(
+            r#"
+            SELECT id, name
+            FROM tags
+            WHERE id = ?;
+            "#,
+        )
+        .bind(tag_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
+        Ok(tag)
+    }
+
+    pub async fn find_or_create_tag(&self, name: &str) -> StorageResult<Tag> {
+        let normalized = name.trim();
+        if let Some(tag) = self.find_tag_by_name_insensitive(normalized).await? {
+            return Ok(tag);
+        }
+
+        match self.create_tag(normalized).await {
+            Ok(tag) => Ok(tag),
+            Err(StorageError::Duplicate) => self
+                .find_tag_by_name_insensitive(normalized)
+                .await?
+                .ok_or(StorageError::Duplicate),
+            Err(err) => Err(err),
+        }
+    }
+
+    pub async fn clear_item_tags(&self, item_id: i64) -> StorageResult<()> {
+        sqlx::query("DELETE FROM item_tags WHERE item_id = ?;")
+            .bind(item_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn collection_exists(&self, collection_id: i64) -> Result<bool, sqlx::Error> {
+        let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM collections WHERE id = ?;")
+            .bind(collection_id)
+            .fetch_optional(&*self.pool)
+            .await?;
+        Ok(exists.is_some())
+    }
+
     async fn item_exists(&self, item_id: i64) -> Result<bool, sqlx::Error> {
         let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM items WHERE id = ?;")
             .bind(item_id)
@@ -372,19 +598,12 @@ impl Storage {
         Ok(exists.is_some())
     }
 
-    async fn collection_exists(&self, collection_id: i64) -> Result<bool, sqlx::Error> {
-        let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM collections WHERE id = ?;")
-            .bind(collection_id)
-            .fetch_optional(&*self.pool)
-            .await?;
-        Ok(exists.is_some())
-    }
-
     async fn collection_name_exists(&self, name: &str) -> Result<bool, sqlx::Error> {
-        let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM collections WHERE name = ?;")
-            .bind(name)
-            .fetch_optional(&*self.pool)
-            .await?;
+        let exists: Option<i64> =
+            sqlx::query_scalar("SELECT 1 FROM collections WHERE LOWER(name) = LOWER(?);")
+                .bind(name)
+                .fetch_optional(&*self.pool)
+                .await?;
         Ok(exists.is_some())
     }
 
