@@ -1,0 +1,404 @@
+use std::sync::Arc;
+
+use crate::db::connection::DbPool;
+use crate::db::errors::{StorageError, StorageResult};
+use crate::db::models::{Collection, Item, NewItem, Tag};
+
+pub struct Storage {
+    pool: Arc<DbPool>,
+}
+
+impl Storage {
+    pub fn new(pool: Arc<DbPool>) -> Self {
+        Self { pool }
+    }
+
+    pub async fn add_item(&self, item: NewItem) -> StorageResult<Item> {
+        if item.url.trim().is_empty() {
+            return Err(StorageError::InvalidReference);
+        }
+
+        let mut tx = self.pool.begin().await?;
+        let result = sqlx::query(
+            r#"
+            INSERT INTO items (url, title, media_type, source)
+            VALUES (?, ?, ?, ?);
+            "#,
+        )
+        .bind(&item.url)
+        .bind(&item.title)
+        .bind(&item.media_type)
+        .bind(&item.source)
+        .execute(&mut *tx)
+        .await?;
+
+        let item_id = result.last_insert_rowid();
+        let inserted_item = sqlx::query_as::<_, Item>(
+            r#"
+            SELECT id, url, title, media_type, source, created_at
+            FROM items
+            WHERE id = ?;
+            "#,
+        )
+        .bind(item_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
+
+        Ok(inserted_item)
+    }
+
+    pub async fn delete_item(&self, item_id: i64) -> StorageResult<()> {
+        let mut tx = self.pool.begin().await?;
+
+        let result = sqlx::query("DELETE FROM items WHERE id = ?;")
+            .bind(item_id)
+            .execute(&mut *tx)
+            .await?;
+
+        if result.rows_affected() == 0 {
+            return Err(StorageError::NotFound);
+        }
+
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn assign_tag(&self, item_id: i64, tag_id: i64) -> StorageResult<()> {
+        //  this should be handled automatically be foreign key constraints, maybe check
+        // if !self.item_exists(item_id).await? || !self.tag_exists(tag_id).await? {
+        //     return Err(StorageError::InvalidReference);
+        // }
+
+        sqlx::query(
+            r#"
+            INSERT OR IGNORE INTO item_tags (item_id, tag_id)
+            VALUES (?, ?);
+            "#,
+        )
+        .bind(item_id)
+        .bind(tag_id)
+        .execute(&*self.pool)
+        .await?;
+
+        Ok(())
+    }
+
+    pub async fn remove_tag(&self, item_id: i64, tag_id: i64) -> StorageResult<()> {
+        if !self.item_exists(item_id).await? || !self.tag_exists(tag_id).await? {
+            return Err(StorageError::InvalidReference);
+        }
+
+        let result = sqlx::query("DELETE FROM item_tags WHERE item_id = ? AND tag_id = ?;")
+            .bind(item_id)
+            .bind(tag_id)
+            .execute(&*self.pool)
+            .await?;
+
+        if result.rows_affected() == 0 {
+            return Err(StorageError::NotFound);
+        }
+
+        Ok(())
+    }
+
+    pub async fn create_collection(
+        &self,
+        name: String,
+        description: Option<String>,
+    ) -> StorageResult<Collection> {
+        // TODO: if there will be external access to the db (from an extension), sanitize name and other user input
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(StorageError::InvalidReference);
+        }
+
+        if self.collection_name_exists(name).await? {
+            return Err(StorageError::Duplicate);
+        }
+
+        let mut tx = self.pool.begin().await?;
+        let result = sqlx::query(
+            r#"
+            INSERT INTO collections (name, description)
+            VALUES (?, ?);
+            "#,
+        )
+        .bind(name)
+        .bind(&description)
+        .execute(&mut *tx)
+        .await?;
+
+        let collection_id = result.last_insert_rowid();
+        let collection = sqlx::query_as::<_, Collection>(
+            r#"
+            SELECT id, name, description
+            FROM collections
+            WHERE id = ?;
+            "#,
+        )
+        .bind(collection_id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+        tx.commit().await?;
+        Ok(collection)
+    }
+
+    pub async fn delete_collection(&self, collection_id: i64) -> StorageResult<()> {
+        let mut tx = self.pool.begin().await?;
+
+        let result = sqlx::query("DELETE FROM collections WHERE id = ?;")
+            .bind(collection_id)
+            .execute(&mut *tx)
+            .await?;
+
+        if result.rows_affected() == 0 {
+            return Err(StorageError::NotFound);
+        }
+
+        tx.commit().await?;
+        Ok(())
+    }
+
+    pub async fn add_to_collection(
+        &self,
+        item_id: i64,
+        collection_id: i64,
+        position: Option<i32>,
+    ) -> StorageResult<()> {
+        sqlx::query(
+            r#"
+            INSERT OR IGNORE INTO collection_items (collection_id, item_id, position)
+            VALUES (?, ?, ?);
+            "#,
+        )
+        .bind(collection_id)
+        .bind(item_id)
+        .bind(position)
+        .execute(&*self.pool)
+        .await?;
+
+        Ok(())
+    }
+
+    pub async fn remove_from_collection(
+        &self,
+        item_id: i64,
+        collection_id: i64,
+    ) -> StorageResult<()> {
+        if !self.item_exists(item_id).await? || !self.collection_exists(collection_id).await? {
+            return Err(StorageError::InvalidReference);
+        }
+
+        sqlx::query("DELETE FROM collection_items WHERE collection_id = ? AND item_id = ?;")
+            .bind(collection_id)
+            .bind(item_id)
+            .execute(&*self.pool)
+            .await?;
+
+        Ok(())
+    }
+
+    // TODO: more complex tag queries (like multiple tags, tag exclusion, etc.)
+    pub async fn query_items_by_tag(&self, tag_id: i64) -> StorageResult<Vec<Item>> {
+        let items = sqlx::query_as::<_, Item>(
+            r#"
+            SELECT i.id, i.url, i.title, i.media_type, i.source, i.created_at
+            FROM items i
+            JOIN item_tags it ON i.id = it.item_id
+            WHERE it.tag_id = ?
+            ORDER BY i.created_at DESC;
+            "#,
+        )
+        .bind(tag_id)
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(items)
+    }
+
+    pub async fn query_collection_items(&self, collection_id: i64) -> StorageResult<Vec<Item>> {
+        let items = sqlx::query_as::<_, Item>(
+            r#"
+            SELECT i.id, i.url, i.title, i.media_type, i.source, i.created_at
+            FROM items i
+            JOIN collection_items ci ON i.id = ci.item_id
+            WHERE ci.collection_id = ?
+            ORDER BY ci.position ASC, i.created_at DESC;
+            "#,
+        )
+        .bind(collection_id)
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(items)
+    }
+
+    pub async fn get_item(&self, item_id: i64) -> StorageResult<Item> {
+        let item = sqlx::query_as::<_, Item>(
+            r#"
+            SELECT id, url, title, media_type, source, created_at
+            FROM items
+            WHERE id = ?;
+            "#,
+        )
+        .bind(item_id)
+        .fetch_optional(&*self.pool)
+        .await?;
+
+        item.ok_or(StorageError::NotFound)
+    }
+
+    pub async fn get_items_paginated(&self, offset: i64, limit: i64) -> StorageResult<Vec<Item>> {
+        let offset = offset.max(0);
+        let limit = if limit <= 0 { 50 } else { limit };
+
+        let items = sqlx::query_as::<_, Item>(
+            r#"
+            SELECT id, url, title, media_type, source, created_at
+            FROM items
+            ORDER BY created_at DESC
+            LIMIT ?
+            OFFSET ?;
+            "#,
+        )
+        .bind(limit)
+        .bind(offset)
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(items)
+    }
+
+    pub async fn search_items(&self, query: &str) -> StorageResult<Vec<Item>> {
+        let query = query.trim();
+        if query.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let pattern = format!("%{}%", query);
+        let items = sqlx::query_as::<_, Item>(
+            r#"
+            SELECT id, url, title, media_type, source, created_at
+            FROM items
+            WHERE title LIKE ? OR url LIKE ?
+            ORDER BY created_at DESC;
+            "#,
+        )
+        .bind(&pattern)
+        .bind(&pattern)
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(items)
+    }
+
+    pub async fn get_item_tags(&self, item_id: i64) -> StorageResult<Vec<Tag>> {
+        if !self.item_exists(item_id).await? {
+            return Err(StorageError::NotFound);
+        }
+
+        let tags = sqlx::query_as::<_, Tag>(
+            r#"
+            SELECT t.id, t.name
+            FROM tags t
+            JOIN item_tags it ON t.id = it.tag_id
+            WHERE it.item_id = ?
+            ORDER BY t.name ASC;
+            "#,
+        )
+        .bind(item_id)
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(tags)
+    }
+
+    pub async fn get_all_collections(&self) -> StorageResult<Vec<Collection>> {
+        let collections = sqlx::query_as::<_, Collection>(
+            r#"
+            SELECT id, name, description
+            FROM collections
+            ORDER BY name ASC;
+            "#,
+        )
+        .fetch_all(&*self.pool)
+        .await?;
+
+        Ok(collections)
+    }
+
+    async fn item_exists(&self, item_id: i64) -> Result<bool, sqlx::Error> {
+        let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM items WHERE id = ?;")
+            .bind(item_id)
+            .fetch_optional(&*self.pool)
+            .await?;
+        Ok(exists.is_some())
+    }
+
+    async fn tag_exists(&self, tag_id: i64) -> Result<bool, sqlx::Error> {
+        let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM tags WHERE id = ?;")
+            .bind(tag_id)
+            .fetch_optional(&*self.pool)
+            .await?;
+        Ok(exists.is_some())
+    }
+
+    async fn collection_exists(&self, collection_id: i64) -> Result<bool, sqlx::Error> {
+        let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM collections WHERE id = ?;")
+            .bind(collection_id)
+            .fetch_optional(&*self.pool)
+            .await?;
+        Ok(exists.is_some())
+    }
+
+    async fn collection_name_exists(&self, name: &str) -> Result<bool, sqlx::Error> {
+        let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM collections WHERE name = ?;")
+            .bind(name)
+            .fetch_optional(&*self.pool)
+            .await?;
+        Ok(exists.is_some())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::db::migrations::run_migrations;
+    use sqlx::sqlite::SqlitePoolOptions;
+
+    async fn test_storage() -> Storage {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("Failed to create in-memory pool");
+
+        run_migrations(&pool)
+            .await
+            .expect("Failed to run migrations");
+        Storage::new(Arc::new(pool))
+    }
+
+    #[tokio::test]
+    async fn add_item_returns_inserted_record() {
+        let storage = test_storage().await;
+        let item = storage
+            .add_item(NewItem {
+                url: "https://example.com".into(),
+                title: "Example".into(),
+                media_type: "image".into(),
+                source: "test".into(),
+            })
+            .await
+            .expect("Failed to add item");
+
+        assert_eq!(item.url, "https://example.com");
+        assert_eq!(item.title, "Example");
+        assert_eq!(item.media_type, "image");
+        assert_eq!(item.source, "test");
+        assert!(item.id > 0);
+    }
+}

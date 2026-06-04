@@ -4,22 +4,27 @@
 mod db;
 
 use db::connection::establish_connection;
-use db::schema::initialize_schema;
+use db::migrations::run_migrations;
+use db::repository::Storage;
 
-use sqlx::SqlitePool;
+use std::sync::Arc;
 
 pub struct AppState {
-    pub db: SqlitePool,
+    pub storage: Arc<Storage>,
 }
 
 #[tokio::main]
 async fn main() {
     let pool = establish_connection().await;
 
-    initialize_schema(&pool).await;
+    run_migrations(&pool)
+        .await
+        .expect("Failed to run database migrations");
+
+    let storage = Arc::new(Storage::new(Arc::new(pool)));
 
     tauri::Builder::default()
-        .manage(AppState { db: pool })
+        .manage(AppState { storage })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

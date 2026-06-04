@@ -1,6 +1,8 @@
 use std::env;
 use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 
+pub type DbPool = SqlitePool;
+
 pub async fn establish_connection() -> SqlitePool {
     let db_path = env::current_dir()
         .expect("Failed to get current working directory")
