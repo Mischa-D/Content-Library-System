@@ -3,6 +3,7 @@ import reactLogo from "./assets/react.svg";
 import { invoke } from "@tauri-apps/api/core";
 import "./App.css";
 import { Outlet } from "react-router";
+import { Card, CardContent } from "./components/ui/card.tsx";
 
 function App() {
   const [greetMsg, setGreetMsg] = useState("");
@@ -16,6 +17,7 @@ function App() {
   return (
     <main className="container">
       <h1>Welcome to Tauri + React</h1>
+      <Card><CardContent>Testcard</CardContent></Card>
 
       <div className="row">
         <a href="https://vite.dev" target="_blank">
