@@ -2,6 +2,7 @@ import { useState } from "react";
 import reactLogo from "./assets/react.svg";
 import { invoke } from "@tauri-apps/api/core";
 import "./App.css";
+import { Outlet } from "react-router";
 
 function App() {
   const [greetMsg, setGreetMsg] = useState("");
@@ -44,6 +45,7 @@ function App() {
         <button type="submit">Greet</button>
       </form>
       <p>{greetMsg}</p>
+      <Outlet />
     </main>
   );
 }
