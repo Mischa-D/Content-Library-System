@@ -15,6 +15,9 @@ use storage::AssetManager;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use specta_typescript::Typescript;
+use tauri_specta::{Builder, collect_commands};
+
 pub struct AppState {
     pub storage: Arc<Storage>,
     pub asset_manager: Arc<AssetManager>,
@@ -22,6 +25,24 @@ pub struct AppState {
 
 #[tokio::main]
 async fn main() {
+    let builder = Builder::<tauri::Wry>::new()
+        // Then register them (separated by a comma)
+        .commands(collect_commands![
+            add_item_manual,
+            remove_item,
+            get_collections,
+            get_items,
+            search_items,
+            update_tags,
+            create_collection,
+            delete_collection,
+        ]);
+
+    #[cfg(debug_assertions)] // <- Only export on non-release builds
+    builder
+        .export(Typescript::default(), "../src/bindings.ts")
+        .expect("Failed to export typescript bindings");
+
     let pool = establish_connection().await;
 
     run_migrations(&pool)
@@ -39,16 +60,7 @@ async fn main() {
             storage,
             asset_manager,
         })
-        .invoke_handler(tauri::generate_handler![
-            add_item_manual,
-            remove_item,
-            get_collections,
-            get_items,
-            search_items,
-            update_tags,
-            create_collection,
-            delete_collection,
-        ])
+        .invoke_handler(builder.invoke_handler())
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

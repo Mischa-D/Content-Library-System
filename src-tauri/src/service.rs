@@ -3,55 +3,55 @@ use crate::db::errors::StorageError;
 use crate::db::models::{Item, NewItem};
 use crate::db::repository::Storage;
 use crate::metadata_fetcher::MetadataFetcher;
-use chrono::{DateTime, NaiveDateTime, Utc};
 use serde::{Deserialize, Serialize};
+use specta::Type;
 use std::collections::HashSet;
 use std::sync::Arc;
 use tauri::State;
 use url::Url;
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Type, Serialize, Deserialize)]
 pub struct ItemFilterDto {
-    pub collection_id: Option<i64>,
+    pub collection_id: Option<i32>,
     pub tags: Vec<String>,
     pub search: Option<String>,
     pub page: u32,
     pub page_size: u32,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Type, Serialize, Deserialize)]
 pub struct ItemDto {
-    pub id: i64,
+    pub id: i32,
     pub url: String,
     pub title: String,
     pub media_type: String,
     pub preview_image_id: Option<String>,
     pub tags: Vec<TagDto>,
     pub collections: Vec<CollectionSummaryDto>,
-    pub created_at: DateTime<Utc>,
+    pub created_at: String,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Type, Serialize, Deserialize)]
 pub struct TagDto {
-    pub id: i64,
+    pub id: i32,
     pub name: String,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Type, Serialize, Deserialize)]
 pub struct CollectionDto {
-    pub id: i64,
+    pub id: i32,
     pub name: String,
     pub description: Option<String>,
-    pub item_count: usize,
+    pub item_count: i32,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Type, Serialize, Deserialize)]
 pub struct CollectionSummaryDto {
-    pub id: i64,
+    pub id: i32,
     pub name: String,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Type, Serialize, Deserialize)]
 #[serde(tag = "type", content = "message")]
 pub enum ServiceError {
     NotFound,
@@ -103,11 +103,9 @@ fn normalize_tag_values(tags: Vec<String>) -> Vec<String> {
     normalized
 }
 
-fn parse_created_at(value: &str) -> Result<DateTime<Utc>, ServiceError> {
-    NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S")
-        .map(|naive| DateTime::from_naive_utc_and_offset(naive, Utc))
-        .or_else(|_| DateTime::parse_from_rfc3339(value).map(|dt| dt.with_timezone(&Utc)))
-        .map_err(|err| ServiceError::Internal(format!("Invalid date format: {}", err)))
+fn convert_id(value: i64) -> Result<i32, ServiceError> {
+    i32::try_from(value)
+        .map_err(|_| ServiceError::Internal("ID value exceeds 32-bit range".into()))
 }
 
 async fn item_to_dto(storage: &Storage, item: Item) -> Result<ItemDto, ServiceError> {
@@ -116,29 +114,35 @@ async fn item_to_dto(storage: &Storage, item: Item) -> Result<ItemDto, ServiceEr
         storage.get_item_collections(item.id)
     )?;
 
-    let created_at = parse_created_at(&item.created_at)?;
+    let tags = tags
+        .into_iter()
+        .map(|tag| {
+            Ok(TagDto {
+                id: convert_id(tag.id)?,
+                name: tag.name,
+            })
+        })
+        .collect::<Result<Vec<_>, ServiceError>>()?;
+
+    let collections = collections
+        .into_iter()
+        .map(|collection| {
+            Ok(CollectionSummaryDto {
+                id: convert_id(collection.id)?,
+                name: collection.name,
+            })
+        })
+        .collect::<Result<Vec<_>, ServiceError>>()?;
 
     Ok(ItemDto {
-        id: item.id,
+        id: convert_id(item.id)?,
         url: item.url,
         title: item.title,
         media_type: item.media_type,
         preview_image_id: item.preview_asset_id.map(|id| id.to_string()),
-        tags: tags
-            .into_iter()
-            .map(|tag| TagDto {
-                id: tag.id,
-                name: tag.name,
-            })
-            .collect(),
-        collections: collections
-            .into_iter()
-            .map(|collection| CollectionSummaryDto {
-                id: collection.id,
-                name: collection.name,
-            })
-            .collect(),
-        created_at,
+        tags,
+        collections,
+        created_at: item.created_at,
     })
 }
 
@@ -197,10 +201,11 @@ async fn process_preview_image(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn add_item_manual(
     url: String,
     tags: Vec<String>,
-    collections: Vec<i64>,
+    collections: Vec<i32>,
     state: State<'_, AppState>,
 ) -> Result<ItemDto, ServiceError> {
     let url = url.trim();
@@ -250,6 +255,7 @@ pub async fn add_item_manual(
     create_tags_for_item(&state.storage, item.id, tags).await?;
 
     for collection_id in collections {
+        let collection_id = collection_id as i64;
         if !state
             .storage
             .collection_exists(collection_id)
@@ -271,31 +277,36 @@ pub async fn add_item_manual(
 }
 
 #[tauri::command]
-pub async fn remove_item(item_id: i64, state: State<'_, AppState>) -> Result<(), ServiceError> {
+#[specta::specta]
+pub async fn remove_item(item_id: i32, state: State<'_, AppState>) -> Result<(), ServiceError> {
     state
         .storage
-        .delete_item(item_id)
+        .delete_item(item_id as i64)
         .await
         .map_err(ServiceError::from)
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn get_collections(
     state: State<'_, AppState>,
 ) -> Result<Vec<CollectionDto>, ServiceError> {
     let collections = state.storage.get_collections_with_counts().await?;
-    Ok(collections
+    collections
         .into_iter()
-        .map(|(collection, item_count)| CollectionDto {
-            id: collection.id,
-            name: collection.name,
-            description: collection.description,
-            item_count: item_count as usize,
+        .map(|(collection, item_count)| {
+            Ok(CollectionDto {
+                id: convert_id(collection.id)?,
+                name: collection.name,
+                description: collection.description,
+                item_count: convert_id(item_count)?,
+            })
         })
-        .collect())
+        .collect()
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn get_items(
     filter: ItemFilterDto,
     state: State<'_, AppState>,
@@ -312,7 +323,7 @@ pub async fn get_items(
     let items = state
         .storage
         .query_items(
-            filter.collection_id,
+            filter.collection_id.map(|id| id as i64),
             tags,
             search.as_deref(),
             offset,
@@ -329,6 +340,7 @@ pub async fn get_items(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn search_items(
     query: String,
     limit: Option<u32>,
@@ -351,11 +363,13 @@ pub async fn search_items(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn update_tags(
-    item_id: i64,
+    item_id: i32,
     tags: Vec<String>,
     state: State<'_, AppState>,
 ) -> Result<ItemDto, ServiceError> {
+    let item_id = item_id as i64;
     state
         .storage
         .get_item(item_id)
@@ -369,6 +383,7 @@ pub async fn update_tags(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn create_collection(
     name: String,
     state: State<'_, AppState>,
@@ -397,7 +412,7 @@ pub async fn create_collection(
         })?;
 
     Ok(CollectionDto {
-        id: collection.id,
+        id: convert_id(collection.id)?,
         name: collection.name,
         description: collection.description,
         item_count: 0,
@@ -405,13 +420,14 @@ pub async fn create_collection(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn delete_collection(
-    collection_id: i64,
+    collection_id: i32,
     state: State<'_, AppState>,
 ) -> Result<(), ServiceError> {
     state
         .storage
-        .delete_collection(collection_id)
+        .delete_collection(collection_id as i64)
         .await
         .map_err(ServiceError::from)
 }
