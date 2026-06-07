@@ -17,7 +17,7 @@ import {
   StyledSeparator,
   StyledTrigger,
   StyledViewport,
-} from "./primitives/SelectPrimitives.tsx";
+} from "./styledComponents/SelectPrimitives.tsx";
 
 function Select({
   ...props
@@ -132,6 +132,5 @@ export {
   SelectTrigger,
   SelectValue,
 };
-
 
 // TODO: make a convenient select field from this
