@@ -15,6 +15,7 @@
     "@tabler/icons-react": "^3.44.0",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2",
+    "@uidotdev/usehooks": "^2.4.1",
     "pnpm": "^11.3.0",
     "radix-ui": "^1.4.3",
     "react": "^19.1.0",
