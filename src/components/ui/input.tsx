@@ -1,7 +1,6 @@
 import styled, { CSSObject } from "@emotion/styled";
 
 export const inputStyles = {
-  width: "100%",
   minWidth: 0,
   height: 36,
 

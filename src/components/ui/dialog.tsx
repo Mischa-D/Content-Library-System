@@ -170,7 +170,6 @@ export function DialogContent({
               style={dialogCloseButtonStyles}
             >
               <IconX />
-              <span className="sr-only">Close</span>
             </Button>
           </DialogPrimitive.Close>
         )}
