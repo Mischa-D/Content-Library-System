@@ -17,8 +17,6 @@ function App() {
   return (
     <main className="container">
       <h1>Welcome to Tauri + React</h1>
-      <Card><CardContent>Testcard</CardContent></Card>
-
       <div className="row">
         <a href="https://vite.dev" target="_blank">
           <img src="/vite.svg" className="logo vite" alt="Vite logo" />
