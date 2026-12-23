@@ -85,6 +85,7 @@ export const AutocompleteInput = ({
   defaultValue,
   value,
   onValueChange,
+  invalid,
   inputId,
 }: AutocompletePropsMultiple | AutocompletePropsSingle) => {
   const defaultValues = normalizeToArray(defaultValue);
@@ -189,6 +190,7 @@ export const AutocompleteInput = ({
     <Popover.Root open={popupOpen} onOpenChange={setPopupOpen}>
       <Popover.Anchor asChild>
         <StyledComboboxInputContainer
+          aria-invalid={invalid}
           onBlur={() => setFocused(false)}
           onFocus={() => setFocused(true)}
         >

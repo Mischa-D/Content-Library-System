@@ -16,6 +16,7 @@ interface SelectInputProps {
   items: SelectItem[];
   placeholder: string;
   selectProps?: React.ComponentProps<typeof Select>;
+  invalid?: boolean;
 }
 
 export const SelectInput = ({
@@ -23,10 +24,11 @@ export const SelectInput = ({
   items,
   selectProps,
   placeholder,
+  invalid,
 }: SelectInputProps) => {
   return (
     <Select {...selectProps}>
-      <SelectTrigger id={id} style={{width: "100%"}}>
+      <SelectTrigger id={id} style={{ width: "100%" }} aria-invalid={invalid}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

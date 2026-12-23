@@ -3,6 +3,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "../ui/dialog.tsx";
@@ -12,16 +13,23 @@ import { SelectInput, SelectItem } from "../ui/composed/selectInput.tsx";
 import { useGetCollectionsQuery } from "@/queries/collections.ts";
 import { isOk } from "@/queries/queryGuards.ts";
 import { AutocompleteInput } from "../ui/composed/autocompleteInput.tsx";
+import { Button, ButtonVariant } from "../ui/button.tsx";
+import { Validator } from "@/utils/validation/validators.ts";
+import {
+  NonEmptyInput,
+  NonEmptySelect,
+} from "@/utils/validation/nonEmptyValidator.ts";
 
 interface ItemCreateDialogProps {
-  open: boolean;
   setOpen: (open: boolean) => void;
 }
 
-export const ItemCreateDialog = ({ open, setOpen }: ItemCreateDialogProps) => {
+export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
   const { data } = useGetCollectionsQuery();
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
+  const [name, setName] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (collectionId) return;
@@ -42,8 +50,17 @@ export const ItemCreateDialog = ({ open, setOpen }: ItemCreateDialogProps) => {
     }));
   }, [data]);
 
+  const save = () => {
+    console.log("saved");
+  };
+
+  const fieldValidation =
+    (validate: Validator) => (id: string) => (value: any) => {
+      setErrors({ ...errors, [id]: validate(value) ?? "" });
+    };
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open onOpenChange={setOpen}>
       <DialogContent style={{ width: "80%", margin: "20px" }}>
         <DialogHeader>
           <DialogTitle>Insert New Item</DialogTitle>
@@ -54,18 +71,35 @@ export const ItemCreateDialog = ({ open, setOpen }: ItemCreateDialogProps) => {
         </DialogHeader>
         <LabeledInput
           label="Item Title"
-          renderInput={(id) => <Input id={id} />}
+          validation={fieldValidation(NonEmptyInput("Item Title"))}
+          errors={errors}
+          required
+          renderInput={(id, validate) => (
+            <Input
+              aria-invalid={!!errors[id]}
+              id={id}
+              value={name}
+              onChange={(e) => {
+                validate(e.target.value);
+                setName(e.target.value);
+              }}
+            />
+          )}
         />
         <LabeledInput
           label="Collection"
-          renderInput={(id) => (
+          validation={fieldValidation(NonEmptySelect("Collection"))} // TODO: prefill this with current collection then this doesn't need validation/required flag
+          errors={errors}
+          renderInput={(id, validate) => (
             <SelectInput
               id={id}
               items={collectionItems ?? items}
               placeholder="Select which collection this belongs to"
+              invalid={!!errors[id]}
               selectProps={{
                 value: collectionId ?? "",
                 onValueChange(value) {
+                  validate(value);
                   setCollectionId(value);
                 },
               }}
@@ -74,6 +108,7 @@ export const ItemCreateDialog = ({ open, setOpen }: ItemCreateDialogProps) => {
         />
         <LabeledInput
           label="Tag"
+          errors={errors}
           renderInput={(id) => (
             <AutocompleteInput
               inputId={id}
@@ -88,6 +123,22 @@ export const ItemCreateDialog = ({ open, setOpen }: ItemCreateDialogProps) => {
             />
           )}
         />
+        <DialogFooter>
+          <Button
+            variant={ButtonVariant.Outline}
+            onClick={() => setOpen(false)}
+          >
+            Close
+          </Button>
+          <Button
+            onClick={save}
+            disabled={
+              !name || Object.values(errors).filter((v) => v).length != 0
+            }
+          >
+            Insert
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -101,16 +152,35 @@ const items: SelectItem[] = [
 
 interface LabeledControlledInputProps {
   label: string;
-  renderInput: (id: string) => ReactNode;
+  renderInput: (id: string, validate: FieldValidation) => ReactNode;
+  errors: Record<string, string>;
+  validation?: Validation;
+  required?: boolean;
 }
 
-const LabeledInput = ({ label, renderInput }: LabeledControlledInputProps) => {
+type FieldValidation = (value: any) => void;
+type Validation = (id: string) => FieldValidation;
+
+const LabeledInput = ({
+  label,
+  renderInput,
+  errors,
+  validation,
+  required,
+}: LabeledControlledInputProps) => {
   const id = label.toLowerCase().replace(/\s+/g, "-");
+  const fieldValidation = validation ? validation(id) : () => {};
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <Label.Root htmlFor={id}>{label}</Label.Root>
-      {renderInput(id)}
+      <Label.Root htmlFor={id}>
+        {label}
+        {required && " *"}
+      </Label.Root>
+      {renderInput(id, fieldValidation)}
+      {!!errors[id] && (
+        <span style={{ color: "var(--destructive)" }}>{errors[id]}</span>
+      )}
     </div>
   );
 };
