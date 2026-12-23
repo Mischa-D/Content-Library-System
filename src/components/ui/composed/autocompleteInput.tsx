@@ -96,6 +96,7 @@ export const AutocompleteInput = ({
   const [searchValue, setSearchValue] = useState<string>("");
   const [popupOpen, setPopupOpen] = useState(false);
   const [activeElementIndex, setActiveElementIndex] = useState(0);
+  const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     if (!controlled) return;
@@ -143,6 +144,8 @@ export const AutocompleteInput = ({
 
   // Keyboard events
   useKeyEvent(Key.ArrowDown, () => {
+    if (!focused) return false;
+
     if (!popupOpen) {
       setPopupOpen(true);
       return true;
@@ -164,6 +167,7 @@ export const AutocompleteInput = ({
 
   useKeyEvent(Key.Enter, () => {
     if (!popupOpen) return false;
+    setSearchValue("");
     handleSelectOption(filteredOptions[activeElementIndex])();
     return true;
   });
@@ -175,6 +179,7 @@ export const AutocompleteInput = ({
   });
 
   useKeyEvent(Key.Backspace, () => {
+    if (!focused) return false;
     if (searchValue != "") return false;
     setValues(selectedValues.slice(0, -1));
     return true;
@@ -183,7 +188,10 @@ export const AutocompleteInput = ({
   return (
     <Popover.Root open={popupOpen} onOpenChange={setPopupOpen}>
       <Popover.Anchor asChild>
-        <StyledComboboxInputContainer>
+        <StyledComboboxInputContainer
+          onBlur={() => setFocused(false)}
+          onFocus={() => setFocused(true)}
+        >
           {multiple &&
             selectedOptions.map((option) => (
               <ComboboxChip key={option.value}>
