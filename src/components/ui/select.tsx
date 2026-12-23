@@ -132,5 +132,3 @@ export {
   SelectTrigger,
   SelectValue,
 };
-
-// TODO: make a convenient select field from this

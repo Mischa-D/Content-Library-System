@@ -11,6 +11,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import { SelectInput, SelectItem } from "../ui/composed/selectInput.tsx";
 import { useGetCollectionsQuery } from "@/queries/collections.ts";
 import { isOk } from "@/queries/queryGuards.ts";
+import { AutocompleteInput } from "../ui/composed/autocompleteInput.tsx";
 
 interface ItemCreateDialogProps {
   open: boolean;
@@ -20,6 +21,7 @@ interface ItemCreateDialogProps {
 export const ItemCreateDialog = ({ open, setOpen }: ItemCreateDialogProps) => {
   const { data } = useGetCollectionsQuery();
   const [collectionId, setCollectionId] = useState<string | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
 
   useEffect(() => {
     if (collectionId) return;
@@ -60,13 +62,29 @@ export const ItemCreateDialog = ({ open, setOpen }: ItemCreateDialogProps) => {
             <SelectInput
               id={id}
               items={collectionItems ?? items}
+              placeholder="Select which collection this belongs to"
               selectProps={{
-                value: collectionId ?? undefined,
+                value: collectionId ?? "",
                 onValueChange(value) {
                   setCollectionId(value);
-                  console.log("Selected collection", value);
                 },
               }}
+            />
+          )}
+        />
+        <LabeledInput
+          label="Tag"
+          renderInput={(id) => (
+            <AutocompleteInput
+              inputId={id}
+              value={tags}
+              onValueChange={setTags}
+              options={[
+                { value: "cool", label: "This is cool" },
+                { value: "bad", label: "Too bad" },
+                { value: "meh", label: "Meh" },
+              ]}
+              multiple={true}
             />
           )}
         />
