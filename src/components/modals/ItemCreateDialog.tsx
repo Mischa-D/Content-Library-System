@@ -14,11 +14,12 @@ import { useGetCollectionsQuery } from "@/queries/collections.ts";
 import { isOk } from "@/queries/queryGuards.ts";
 import { AutocompleteInput } from "../ui/composed/autocompleteInput.tsx";
 import { Button, ButtonVariant } from "../ui/button.tsx";
-import { Validator } from "@/utils/validation/validators.ts";
+import { Combined, Validator } from "@/utils/validation/validators.ts";
 import {
   NonEmptyInput,
   NonEmptySelect,
 } from "@/utils/validation/nonEmptyValidator.ts";
+import { UrlString } from "@/utils/validation/urlValidator.ts";
 
 interface ItemCreateDialogProps {
   setOpen: (open: boolean) => void;
@@ -28,6 +29,7 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
   const { data } = useGetCollectionsQuery();
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
+  const [url, setUrl] = useState("");
   const [name, setName] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -55,8 +57,11 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
   };
 
   const fieldValidation =
-    (validate: Validator) => (id: string) => (value: any) => {
-      setErrors({ ...errors, [id]: validate(value) ?? "" });
+    (...validate: Validator[]) =>
+    (id: string) =>
+    (value: any) => {
+      const validateCombined = Combined(...validate);
+      setErrors({ ...errors, [id]: validateCombined(value) ?? "" });
     };
 
   return (
@@ -70,17 +75,31 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
           </DialogDescription>
         </DialogHeader>
         <LabeledInput
-          label="Item Title"
-          validation={fieldValidation(NonEmptyInput("Item Title"))}
+          label="URL"
+          validation={fieldValidation(NonEmptyInput("URL"), UrlString("URL"))}
           errors={errors}
           required
           renderInput={(id, validate) => (
             <Input
               aria-invalid={!!errors[id]}
               id={id}
-              value={name}
+              value={url}
               onChange={(e) => {
                 validate(e.target.value);
+                setUrl(e.target.value);
+              }}
+            />
+          )}
+        />
+        <LabeledInput
+          label="Item Name"
+          errors={errors}
+          renderInput={(id) => (
+            <Input
+              aria-invalid={!!errors[id]}
+              id={id}
+              value={name}
+              onChange={(e) => {
                 setName(e.target.value);
               }}
             />
@@ -133,7 +152,7 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
           <Button
             onClick={save}
             disabled={
-              !name || Object.values(errors).filter((v) => v).length != 0
+              !url || Object.values(errors).filter((v) => v).length != 0
             }
           >
             Insert
