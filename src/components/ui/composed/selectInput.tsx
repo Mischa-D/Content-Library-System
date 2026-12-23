@@ -14,14 +14,20 @@ export interface SelectItem {
 interface SelectInputProps {
   id: string;
   items: SelectItem[];
+  placeholder: string;
   selectProps?: React.ComponentProps<typeof Select>;
 }
 
-export const SelectInput = ({ id, items, selectProps }: SelectInputProps) => {
+export const SelectInput = ({
+  id,
+  items,
+  selectProps,
+  placeholder,
+}: SelectInputProps) => {
   return (
     <Select {...selectProps}>
-      <SelectTrigger id={id}>
-        <SelectValue />
+      <SelectTrigger id={id} style={{width: "100%"}}>
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         {items.map((item) => (

@@ -44,6 +44,8 @@ const variantStyles: Record<ButtonVariant, CSSObject> = {
   },
 
   ghost: {
+    backgroundColor: "transparent",
+
     "&:hover": {
       background: "var(--muted)",
       color: "var(--foreground)",
