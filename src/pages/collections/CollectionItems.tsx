@@ -55,7 +55,7 @@ export const CollectionItems = () => {
       >
         Add Item
       </Button>
-      <ItemCreateDialog open={createDialog} setOpen={setCreateDialog} />
+      {createDialog && <ItemCreateDialog setOpen={setCreateDialog} />}
     </div>
   );
 };
