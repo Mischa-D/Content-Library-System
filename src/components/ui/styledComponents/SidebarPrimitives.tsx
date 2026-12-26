@@ -20,7 +20,7 @@ export type SidebarVisualProps = {
 export const SidebarWrapper = styled.div<{ variant: SidebarVariant }>(
   ({ variant }) => ({
     display: "flex",
-    minHeight: "100svh",
+    minHeight: "100dvh",
 
     "--sidebar-width": `${SIDEBAR_WIDTH}`,
     "--sidebar-width-icon": `${SIDEBAR_WIDTH_ICON}`,
@@ -36,7 +36,7 @@ export const SidebarRoot = styled.div({
   display: "flex",
   flexDirection: "column",
   flexShrink: 0,
-  height: "100svh",
+  height: "100dvh",
   position: "sticky",
   top: 0,
 });
@@ -45,7 +45,7 @@ export const SidebarContainer = styled.div<SidebarVisualProps>(
   ({ side, variant, collapsed, collapsible }) => {
     const styles: CSSObject = {
       display: "flex",
-      height: "100svh",
+      height: "100dvh",
 
       minWidth: 0,
       overflow: "hidden",

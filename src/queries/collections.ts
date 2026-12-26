@@ -1,8 +1,13 @@
 import { commands } from "@/bindings.ts";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 export const useGetCollectionsQuery = () =>
   useQuery({
     queryKey: ["collections"],
     queryFn: () => commands.getCollections(),
+  });
+
+export const useCreateCollectionMutation = () =>
+  useMutation({
+    mutationFn: ({ name }: { name: string }) => commands.createCollection(name),
   });
