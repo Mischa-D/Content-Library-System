@@ -1,30 +1,20 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
 import "./App.css";
-import { Outlet } from "react-router";
+import { Outlet, useNavigate } from "react-router";
 import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
-  SidebarGroupAction,
-  SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
-  SidebarMenuAction,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarTrigger,
 } from "./components/ui/sidebar.tsx";
-import {
-  IconChevronDown,
-  IconChevronRight,
-  IconPlus,
-} from "@tabler/icons-react";
+import { IconChevronRight, IconFolder, IconHome } from "@tabler/icons-react";
+import { routes } from "./routes.ts";
 
 function App() {
+  const navigate = useNavigate();
+
   return (
     <div style={{ flexDirection: "row", display: "flex", gap: 8 }}>
       <Sidebar collapsible="icon">
@@ -37,7 +27,22 @@ function App() {
               <SidebarGroupLabel>The label</SidebarGroupLabel> */}
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton>Collections</SidebarMenuButton>
+                <SidebarMenuButton
+                  style={{ gap: 12 }}
+                  onClick={() => navigate(routes.Home)}
+                >
+                  <IconHome />
+                  Home
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  style={{ gap: 12 }}
+                  onClick={() => navigate(routes.Collections)}
+                >
+                  <IconFolder />
+                  Collections
+                </SidebarMenuButton>
                 {/** Action (collapsible) would be for desktop, mobile uses a badge and has no collapsing section*/}
                 {/* <SidebarMenuAction>
                     <IconChevronDown />

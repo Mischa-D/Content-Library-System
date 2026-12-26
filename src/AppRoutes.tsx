@@ -4,6 +4,7 @@ import { routes } from "./routes.ts";
 import { NotFound } from "./pages/NotFound.tsx";
 import { CollectionItems } from "./pages/collections/CollectionItems.tsx";
 import { Home } from "./pages/Home.tsx";
+import { Collections } from "./pages/collections/Collections.tsx";
 
 export const AppRoutes = () => {
   return (
@@ -11,6 +12,7 @@ export const AppRoutes = () => {
       {/* shared parent layout */}
       <Route path="/" element={<App />}>
         <Route index element={<Home />} />
+        <Route path={routes.Collections} element={<Collections />}></Route>
         <Route path={routes.Collection} element={<RedirectToItems />} />
         <Route path={routes.CollectionItems} element={<CollectionItems />} />
         <Route path="*" element={<NotFound />} />
