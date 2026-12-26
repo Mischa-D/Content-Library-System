@@ -20,6 +20,7 @@ import {
   NonEmptySelect,
 } from "@/utils/validation/nonEmptyValidator.ts";
 import { UrlString } from "@/utils/validation/urlValidator.ts";
+import { useCreateItemMutation } from "@/queries/items.ts";
 
 interface ItemCreateDialogProps {
   setOpen: (open: boolean) => void;
@@ -27,6 +28,8 @@ interface ItemCreateDialogProps {
 
 export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
   const { data } = useGetCollectionsQuery();
+  const { mutate: createItem } = useCreateItemMutation();
+
   const [collectionId, setCollectionId] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [url, setUrl] = useState("");
@@ -51,10 +54,6 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
       value: collection.id.toString(),
     }));
   }, [data]);
-
-  const save = () => {
-    console.log("saved");
-  };
 
   const fieldValidation =
     (...validate: Validator[]) =>
@@ -150,7 +149,9 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
             Close
           </Button>
           <Button
-            onClick={save}
+            onClick={() =>
+              createItem({ url, tags, collection: Number(collectionId) })
+            }
             disabled={
               !url || Object.values(errors).filter((v) => v).length != 0
             }
