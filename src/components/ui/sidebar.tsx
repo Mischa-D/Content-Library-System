@@ -19,7 +19,6 @@ import styled from "@emotion/styled";
 import {
   SidebarContainer,
   SidebarContentRoot,
-  SidebarGap,
   SidebarGroupActionRoot,
   SidebarGroupLabelRoot,
   SidebarGroupRoot,
@@ -159,13 +158,6 @@ function Sidebar({
 
     sidebarComp = (
       <Root>
-        {/* This is what handles the sidebar gap on desktop */}
-        <SidebarGap
-          variant={variant}
-          collapsible={collapsible}
-          collapsed={!open}
-          side={side}
-        />
         <Container
           side={side}
           variant={variant}
@@ -205,7 +197,10 @@ function Sidebar({
 
   return (
     <SidebarContext value={contextValue}>
-      <SidebarWrapper variant={variant}>{sidebarComp}</SidebarWrapper>
+      <SidebarWrapper variant={variant}>
+        {sidebarComp}
+        <SidebarTrigger />
+      </SidebarWrapper>
     </SidebarContext>
   );
 }
@@ -227,7 +222,8 @@ function SidebarTrigger({
       aria-label="Toggle Sidebar"
       {...props}
     >
-      <IconLayoutSidebarLeftCollapse /> // FIX: rtl flip
+      {/* TODO: fix rtl flip */}
+      <IconLayoutSidebarLeftCollapse />
     </Button>
   );
 }

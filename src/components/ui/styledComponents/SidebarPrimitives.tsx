@@ -21,7 +21,6 @@ export const SidebarWrapper = styled.div<{ variant: SidebarVariant }>(
   ({ variant }) => ({
     display: "flex",
     minHeight: "100svh",
-    width: "100%",
 
     "--sidebar-width": `${SIDEBAR_WIDTH}`,
     "--sidebar-width-icon": `${SIDEBAR_WIDTH_ICON}`,
@@ -32,66 +31,35 @@ export const SidebarWrapper = styled.div<{ variant: SidebarVariant }>(
   }),
 );
 
-export const SidebarRoot = styled("div")({
+export const SidebarRoot = styled.div({
   color: "var(--sidebar-foreground)",
-  display: "block",
+  display: "flex",
+  flexDirection: "column",
+  flexShrink: 0,
+  height: "100svh",
+  position: "sticky",
+  top: 0,
 });
 
-export const SidebarGap = styled.div<SidebarVisualProps>(
-  ({ variant, collapsed, collapsible, side }) => {
-    let width: string | number = "var(--sidebar-width)";
-
-    if (collapsed) {
-      if (collapsible === "offcanvas") {
-        width = 0;
-      } else if (collapsible === "icon") {
-        width =
-          variant === "floating" || variant === "inset"
-            ? "calc(var(--sidebar-width-icon) + 1rem)"
-            : "var(--sidebar-width-icon)";
-      }
-    }
-
-    return {
-      position: "relative",
-      background: "transparent",
-      width,
-      transition: "width 200ms linear",
-
-      ...(side === "right" && {
-        transform: "rotate(180deg)",
-      }),
-    };
-  },
-);
 export const SidebarContainer = styled.div<SidebarVisualProps>(
   ({ side, variant, collapsed, collapsible }) => {
     const styles: CSSObject = {
-      position: "fixed",
-      top: 0,
-      bottom: 0,
-      zIndex: 10,
-
       display: "flex",
       height: "100svh",
 
-      transition: "left 200ms linear, right 200ms linear, width 200ms linear",
+      minWidth: 0,
+      overflow: "hidden",
+      flexShrink: 0,
+
+      order: side == "left" ? 0 : 1,
+
+      transition: "width 200ms linear",
 
       width: "var(--sidebar-width)",
     };
 
-    if (side === "left") {
-      styles.left = 0;
-    } else {
-      styles.right = 0;
-    }
-
     if (collapsed && collapsible === "offcanvas") {
-      if (side === "left") {
-        styles.left = "calc(var(--sidebar-width) * -1)";
-      } else {
-        styles.right = "calc(var(--sidebar-width) * -1)";
-      }
+      styles.width = 0;
     }
 
     if (collapsed && collapsible === "icon") {
@@ -122,8 +90,8 @@ export const SidebarInner = styled.div<{
 }>(({ variant }) => ({
   display: "flex",
   flexDirection: "column",
+  flex: 1,
 
-  width: "100%",
   height: "100%",
 
   background: "var(--sidebar)",
