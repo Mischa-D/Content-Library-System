@@ -1,6 +1,5 @@
 import styled, { CSSObject } from "@emotion/styled";
 
-
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
@@ -467,17 +466,14 @@ export const SidebarMenuActionRoot = styled.button<SidebarMenuActionProps>(
       "& svg": {
         width: "1rem",
         height: "1rem",
+        flexShrink: 0,
       },
+
+      background: "transparent",
 
       "&:hover": {
         background: "var(--sidebar-accent)",
         color: "var(--sidebar-accent-foreground)",
-      },
-
-      "&::after": {
-        content: '""',
-        position: "absolute",
-        inset: "-0.5rem",
       },
     };
 
