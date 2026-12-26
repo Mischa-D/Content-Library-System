@@ -221,6 +221,7 @@ function SidebarTrigger({
       }}
       aria-label="Toggle Sidebar"
       {...props}
+      style={{ position: "sticky", top: 5 }}
     >
       {/* TODO: fix rtl flip */}
       <IconLayoutSidebarLeftCollapse />
