@@ -1,15 +1,11 @@
 import { ItemDto } from "@/bindings.ts";
 
-import {
-  Card,
-  CardAction,
-  CardHeader,
-  CardTitle,
-} from "../ui/card.tsx";
+import { Card, CardAction, CardHeader, CardTitle } from "../ui/card.tsx";
 import { Button, ButtonVariant } from "../ui/button.tsx";
 import { Badge } from "../ui/badge.tsx";
 import { ContentPreview } from "./ContentPreview.tsx";
 import { useTheme } from "@/providers/theme.tsx";
+import { openUrl } from "@tauri-apps/plugin-opener";
 
 interface ItemProps {
   item: ItemDto;
@@ -38,7 +34,10 @@ export const ItemCard = ({ item }: ItemProps) => {
           <CardAction
             style={{ ...(!breakpoints.md && { alignSelf: "flex-end" }) }}
           >
-            <Button variant={ButtonVariant.Link}>
+            <Button
+              variant={ButtonVariant.Link}
+              onClick={() => openUrl(item.url)}
+            >
               View this on {URL.parse(item.url)?.hostname}
             </Button>
           </CardAction>
