@@ -1,5 +1,8 @@
 import { CollectionCard } from "@/components/containers/CollectionCard.tsx";
-import { useDebounce } from "@/components/hooks/useDebounce.ts";
+import {
+  useDebounce,
+  useDebouncedValue,
+} from "@/components/hooks/useDebounce.ts";
 import { ErrorIndicator } from "@/components/indicators/ErrorIndicator.tsx";
 import { LoadingIndicator } from "@/components/indicators/LoadingIndicator.tsx";
 import { Button } from "@/components/ui/button.tsx";
@@ -12,14 +15,15 @@ import { isOk, queryError } from "@/queries/queryGuards.ts";
 import { useState } from "react";
 
 export const Collections = () => {
-  const { status, data, error, invalidate } = useGetCollectionsQuery();
+  const [searchName, setSearchName] = useState<string>("");
+  const debouncedSearchName = useDebouncedValue(searchName, 600);
+
+  const { status, data, error, invalidate } = useGetCollectionsQuery({
+    search: debouncedSearchName,
+  });
   const { mutate } = useCreateCollectionMutation();
 
   const compositeError = queryError({ data, status, error });
-  const [searchName, setSearchName] = useState<string>("");
-  const debouncedSearchName = useDebounce(() => {
-    console.log("search for", searchName);
-  }, 600); // TODO: add search by name to collections commands
 
   const createCollection = () => {
     if (!searchName) return;
@@ -62,8 +66,9 @@ export const Collections = () => {
           />
           <Button
             disabled={
-              !searchName || !!compositeError
-              // || (isOk(data) && data.data.length != 0) // TODO: reenable once BE supports search (create if none found)
+              !searchName ||
+              !!compositeError ||
+              (isOk(data) && data.data.length != 0) // TODO: reenable once BE supports search (create if none found)
             }
             onClick={createCollection}
           >
@@ -71,7 +76,14 @@ export const Collections = () => {
           </Button>
         </span>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "center" }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 16,
+          alignItems: "center",
+        }}
+      >
         <ErrorIndicator error={compositeError} />
         {status == "pending" && <LoadingIndicator />}
         {isOk(data) &&

@@ -36,6 +36,7 @@ async fn main() {
             update_tags,
             create_collection,
             delete_collection,
+            search_tags,
         ]);
 
     #[cfg(debug_assertions)] // <- Only export on non-release builds

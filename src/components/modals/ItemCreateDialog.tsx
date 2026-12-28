@@ -12,7 +12,10 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import { SelectInput, SelectItem } from "../ui/composed/selectInput.tsx";
 import { useGetCollectionsQuery } from "@/queries/collections.ts";
 import { isOk } from "@/queries/queryGuards.ts";
-import { AutocompleteInput } from "../ui/composed/autocompleteInput.tsx";
+import {
+  AutocompleteInput,
+  AutocompleteOption,
+} from "../ui/composed/autocompleteInput.tsx";
 import { Button, ButtonVariant } from "../ui/button.tsx";
 import { Combined, Validator } from "@/utils/validation/validators.ts";
 import {
@@ -21,13 +24,20 @@ import {
 } from "@/utils/validation/nonEmptyValidator.ts";
 import { UrlString } from "@/utils/validation/urlValidator.ts";
 import { useCreateItemMutation } from "@/queries/items.ts";
+import { useGetTagsQuery } from "@/queries/tags.ts";
 
 interface ItemCreateDialogProps {
   setOpen: (open: boolean) => void;
 }
 
 export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
-  const { data } = useGetCollectionsQuery();
+  const { data: collectionsData } = useGetCollectionsQuery({ search: null });
+  const { data: tagsData } = useGetTagsQuery({
+    search: null,
+    limit: null,
+    offset: null,
+  });
+
   const { mutate: createItem } = useCreateItemMutation();
 
   const [collectionId, setCollectionId] = useState<string | null>(null);
@@ -38,22 +48,31 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
 
   useEffect(() => {
     if (collectionId) return;
-    if (!isOk(data)) return;
+    if (!isOk(collectionsData)) return;
 
-    const firstCollection = data.data[0];
+    const firstCollection = collectionsData.data[0];
     if (!firstCollection) return;
 
     setCollectionId(firstCollection.id.toString());
-  }, [data]);
+  }, [collectionsData]);
 
   const collectionItems: SelectItem[] | undefined = useMemo(() => {
-    if (!isOk(data)) return;
+    if (!isOk(collectionsData)) return;
 
-    return data.data.map((collection) => ({
+    return collectionsData.data.map((collection) => ({
       label: collection.name,
       value: collection.id.toString(),
     }));
-  }, [data]);
+  }, [collectionsData]);
+
+  const tagOptions: AutocompleteOption[] | undefined = useMemo(() => {
+    if (!isOk(tagsData)) return;
+
+    return tagsData.data.map((tag) => ({
+      label: tag.name,
+      value: tag.name,
+    }));
+  }, [tagsData]);
 
   const fieldValidation =
     (...validate: Validator[]) =>
@@ -132,11 +151,7 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
               inputId={id}
               value={tags}
               onValueChange={setTags}
-              options={[
-                { value: "cool", label: "This is cool" },
-                { value: "bad", label: "Too bad" },
-                { value: "meh", label: "Meh" },
-              ]}
+              options={tagOptions ?? []}
               multiple={true}
             />
           )}

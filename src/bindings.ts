@@ -4,14 +4,17 @@ import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 
 /** Commands */
 export const commands = {
+	/**  Adds an item while automatically fetching metadata for it. Tags are referenced by name and created on demand. */
 	addItemManual: (url: string, tags: string[], collections: number[]) => typedError<ItemDto, ServiceError>(__TAURI_INVOKE("add_item_manual", { url, tags, collections })),
 	removeItem: (itemId: number) => typedError<null, ServiceError>(__TAURI_INVOKE("remove_item", { itemId })),
-	getCollections: () => typedError<CollectionDto[], ServiceError>(__TAURI_INVOKE("get_collections")),
+	getCollections: (search: string | null) => typedError<CollectionDto[], ServiceError>(__TAURI_INVOKE("get_collections", { search })),
 	getItems: (filter: ItemFilterDto) => typedError<ItemDto[], ServiceError>(__TAURI_INVOKE("get_items", { filter })),
 	searchItems: (query: string, limit: number | null) => typedError<ItemDto[], ServiceError>(__TAURI_INVOKE("search_items", { query, limit })),
+	/**  Replace tags on an item by name */
 	updateTags: (itemId: number, tags: string[]) => typedError<ItemDto, ServiceError>(__TAURI_INVOKE("update_tags", { itemId, tags })),
 	createCollection: (name: string) => typedError<CollectionDto, ServiceError>(__TAURI_INVOKE("create_collection", { name })),
 	deleteCollection: (collectionId: number) => typedError<null, ServiceError>(__TAURI_INVOKE("delete_collection", { collectionId })),
+	searchTags: (search: string | null, limit: number | null, offset: number | null) => typedError<TagDto[], ServiceError>(__TAURI_INVOKE("search_tags", { search, limit, offset })),
 };
 
 /* Types */

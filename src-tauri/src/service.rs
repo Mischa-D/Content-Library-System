@@ -104,8 +104,7 @@ fn normalize_tag_values(tags: Vec<String>) -> Vec<String> {
 }
 
 fn convert_id(value: i64) -> Result<i32, ServiceError> {
-    i32::try_from(value)
-        .map_err(|_| ServiceError::Internal("ID value exceeds 32-bit range".into()))
+    i32::try_from(value).map_err(|_| ServiceError::Internal("ID value exceeds 32-bit range".into()))
 }
 
 async fn item_to_dto(storage: &Storage, item: Item) -> Result<ItemDto, ServiceError> {
@@ -202,6 +201,7 @@ async fn process_preview_image(
 
 #[tauri::command]
 #[specta::specta]
+/// Adds an item while automatically fetching metadata for it. Tags are referenced by name and created on demand.
 pub async fn add_item_manual(
     url: String,
     tags: Vec<String>,
@@ -289,9 +289,15 @@ pub async fn remove_item(item_id: i32, state: State<'_, AppState>) -> Result<(),
 #[tauri::command]
 #[specta::specta]
 pub async fn get_collections(
+    search: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Vec<CollectionDto>, ServiceError> {
-    let collections = state.storage.get_collections_with_counts().await?;
+    let search = search.filter(|s| !s.trim().is_empty());
+
+    let collections = state
+        .storage
+        .get_collections_with_counts(search.as_deref())
+        .await?;
     collections
         .into_iter()
         .map(|(collection, item_count)| {
@@ -364,6 +370,37 @@ pub async fn search_items(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn search_tags(
+    search: Option<String>,
+    limit: Option<u32>,
+    offset: Option<u32>,
+    state: State<'_, AppState>,
+) -> Result<Vec<TagDto>, ServiceError> {
+    let query = search.as_deref().map(str::trim);
+
+    let limit = limit.unwrap_or(50).clamp(1, 200) as i64;
+    let offset = offset.unwrap_or(0).max(0) as i64;
+    let tags = state
+        .storage
+        .search_tags_paginated(query.as_deref(), limit, offset)
+        .await?;
+
+    let dtos = tags
+        .into_iter()
+        .map(|tag| {
+            Ok(TagDto {
+                id: convert_id(tag.id)?,
+                name: tag.name,
+            })
+        })
+        .collect::<Result<Vec<_>, ServiceError>>()?;
+
+    Ok(dtos)
+}
+
+#[tauri::command]
+#[specta::specta]
+/// Replace tags on an item by name
 pub async fn update_tags(
     item_id: i32,
     tags: Vec<String>,

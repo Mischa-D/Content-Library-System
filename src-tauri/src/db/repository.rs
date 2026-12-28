@@ -369,32 +369,35 @@ impl Storage {
         Ok(tags)
     }
 
-    pub async fn get_all_collections(&self) -> StorageResult<Vec<Collection>> {
-        let collections = sqlx::query_as::<_, Collection>(
-            r#"
-            SELECT id, name, description
-            FROM collections
-            ORDER BY name ASC;
-            "#,
-        )
-        .fetch_all(&*self.pool)
-        .await?;
+    pub async fn get_collections_with_counts(
+        &self,
+        search: Option<&str>,
+    ) -> StorageResult<Vec<(Collection, i64)>> {
+        let mut builder = QueryBuilder::<Sqlite>::new(
+            "SELECT c.id, c.name, c.description, COUNT(ci.item_id) AS item_count \
+            FROM collections c \
+            LEFT JOIN collection_items ci ON c.id = ci.collection_id \
+            ",
+        );
 
-        Ok(collections)
-    }
+        if let Some(search) = search {
+            let pattern = format!("%{}%", search.to_lowercase());
 
-    pub async fn get_collections_with_counts(&self) -> StorageResult<Vec<(Collection, i64)>> {
-        let rows = sqlx::query_as::<_, CollectionWithCount>(
-            r#"
-            SELECT c.id, c.name, c.description, COUNT(ci.item_id) AS item_count
-            FROM collections c
-            LEFT JOIN collection_items ci ON c.id = ci.collection_id
-            GROUP BY c.id
-            ORDER BY c.name ASC;
-            "#,
-        )
-        .fetch_all(&*self.pool)
-        .await?;
+            builder
+                .push("WHERE LOWER(c.name) LIKE ")
+                .push_bind(pattern)
+                .push(" ");
+        }
+
+        builder.push(
+            "GROUP BY c.id \
+            ORDER BY c.name ASC",
+        );
+
+        let rows = builder
+            .build_query_as::<CollectionWithCount>()
+            .fetch_all(&*self.pool)
+            .await?;
 
         Ok(rows
             .into_iter()
@@ -511,6 +514,44 @@ impl Storage {
         .await?;
 
         Ok(tag)
+    }
+
+    pub async fn search_tags_paginated(
+        &self,
+        search: Option<&str>,
+        offset: i64,
+        limit: i64,
+    ) -> StorageResult<Vec<Tag>> {
+        let offset = offset.max(0);
+        let limit = if limit <= 0 { 50 } else { limit };
+
+        let mut builder = QueryBuilder::<Sqlite>::new(
+            "
+            SELECT id, name \
+            FROM tags \
+        ",
+        );
+
+        if let Some(search) = search {
+            let pattern = format!("%{}%", search.to_lowercase());
+            builder
+                .push("WHERE name LIKE ")
+                .push_bind(pattern)
+                .push(" ");
+        }
+
+        builder
+            .push(" LIMIT ")
+            .push_bind(limit)
+            .push(" OFFSET ")
+            .push_bind(offset);
+
+        let tags = builder
+            .build_query_as::<Tag>()
+            .fetch_all(&*self.pool)
+            .await?;
+
+        Ok(tags)
     }
 
     pub async fn create_tag(&self, name: &str) -> StorageResult<Tag> {
