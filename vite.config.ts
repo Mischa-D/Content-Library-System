@@ -6,7 +6,7 @@ import path from "path";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
-export default defineConfig(async () => ({
+export default defineConfig(async ({mode}) => ({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src")
@@ -35,4 +35,7 @@ export default defineConfig(async () => ({
       ignored: ["**/src-tauri/**"],
     },
   },
+  define: {
+    'process.ENV.NODE_ENV': JSON.stringify(mode === "developement" ? "developement" : "production")
+  }
 }));

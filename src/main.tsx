@@ -8,6 +8,7 @@ import { BrowserRouter } from "react-router";
 import { AppRoutes } from "./AppRoutes.tsx";
 import { ThemeProvider } from "./providers/theme.tsx";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
@@ -19,6 +20,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
           })
         }
       >
+        <ReactQueryDevtools />
         <BrowserRouter>
           <AppRoutes />
         </BrowserRouter>
