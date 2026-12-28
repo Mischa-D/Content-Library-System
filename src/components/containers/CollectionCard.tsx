@@ -1,6 +1,12 @@
 import { CollectionDto } from "@/bindings.ts";
 
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "../ui/card.tsx";
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "../ui/card.tsx";
 import { Button, ButtonVariant } from "../ui/button.tsx";
 import { useTheme } from "@/providers/theme.tsx";
 import { IconChevronRight } from "@tabler/icons-react";
@@ -31,22 +37,20 @@ export const CollectionCard = ({ collection }: CollectionProps) => {
             gap: breakpoints.sm ? 8 : 0,
           }}
         >
-          <CardTitle style={{fontSize: "1.5rem"}}
-          >
+          <CardTitle style={{ fontSize: "1.5rem" }}>
             {collection.name}
           </CardTitle>
 
           <Button
-          variant={ButtonVariant.Outline}
+            variant={ButtonVariant.Outline}
             onClick={() => navigate(`${routes.Collections}/${collection.id}`)}
+            style={{ alignContent: "center" }}
           >
             View <IconChevronRight />
           </Button>
         </div>
       </CardHeader>
-      <CardContent>
-        {collection.description}
-      </CardContent>
+      <CardContent>{collection.description}</CardContent>
       <CardFooter>
         <i>Contains {collection.item_count} items </i>
       </CardFooter>
