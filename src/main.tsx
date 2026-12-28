@@ -1,3 +1,7 @@
+// linux may report the "C" locale, which is not a valid locale for web purposes. This patches a fallback
+// for that locale into navigator.language[s]. Must run before anything is initialized that may use it (ReactQueryDevtools) 
+import "./polyfills/locale.ts";
+
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router";
