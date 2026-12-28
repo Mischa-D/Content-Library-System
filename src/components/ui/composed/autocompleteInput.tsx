@@ -13,7 +13,7 @@ import {
   StyledComboboxEmpty,
   StyledComboboxInputContainer,
 } from "../styledComponents/ComboboxPrimitives.tsx";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Key, useKeyEvent } from "@/components/hooks/useKeyEvent.ts";
 import { IconCheck } from "@tabler/icons-react";
 
@@ -21,6 +21,7 @@ export type AutocompleteOption = {
   value: string;
   label: string;
   disabled?: boolean;
+  key?: string;
 };
 
 export type AutocompletePropsBase = {
@@ -36,6 +37,7 @@ export type AutocompletePropsBase = {
   inputId?: string;
 
   // Filtering
+  /**  when overriding this, make sure to adapt optionEquals if needed */
   filterOptions?: (option: AutocompleteOption, query: string) => boolean;
 
   // Display
@@ -47,6 +49,7 @@ export type AutocompletePropsBase = {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   closeOnSelect?: boolean;
+  freeSolo?: boolean;
 };
 
 export interface AutocompletePropsSingle extends AutocompletePropsBase {
@@ -73,12 +76,13 @@ const normalizeToArray = (value: string | string[] | undefined): string[] => {
 const defaultFilterOptions = (
   option: AutocompleteOption,
   query: string,
-): boolean => {
-  return option.label.toLowerCase().includes(query.toLowerCase());
-};
+): boolean => option.label.toLowerCase().includes(query.toLowerCase());
+
+const defaultOptionEquals = (value: string) => (option: AutocompleteOption) =>
+  option.label.toLowerCase() === value.toLowerCase();
 
 export const AutocompleteInput = ({
-  options,
+  options: originalOptions,
   filterOptions,
   multiple,
   clearable,
@@ -87,6 +91,7 @@ export const AutocompleteInput = ({
   onValueChange,
   invalid,
   inputId,
+  freeSolo,
 }: AutocompletePropsMultiple | AutocompletePropsSingle) => {
   const defaultValues = normalizeToArray(defaultValue);
   const listBoxId = useRef(
@@ -98,20 +103,28 @@ export const AutocompleteInput = ({
   const [popupOpen, setPopupOpen] = useState(false);
   const [activeElementIndex, setActiveElementIndex] = useState(0);
   const [focused, setFocused] = useState(false);
+  const [localOptions, setLocalOptions] = useState<AutocompleteOption[]>([]);
 
   useEffect(() => {
     if (!controlled) return;
     setSelectedValues(normalizeToArray(value));
-  }, [value]);
+  }, [value, controlled, setSelectedValues]);
 
-  const setValues = (values: string[]) => {
-    if (!controlled) {
-      setSelectedValues(values);
-      return;
-    }
-    if (!multiple) onValueChange(values[0]);
-    if (multiple) onValueChange(values);
-  };
+  // delete locally tracked options if they are deselected
+  const pruneLocalOptions = useEffectEvent(() => {
+    const stillSelectedLocalOptions = localOptions.filter((option) =>
+      selectedValues.includes(option.value),
+    );
+    if (stillSelectedLocalOptions === localOptions) return;
+    setLocalOptions(stillSelectedLocalOptions);
+    setActiveElementIndex(0)
+  });
+  useEffect(pruneLocalOptions, [selectedValues]);
+
+  const options = useMemo(
+    () => [...originalOptions, ...localOptions],
+    [originalOptions, localOptions],
+  );
 
   const selectedOptions = useMemo(
     () =>
@@ -121,11 +134,39 @@ export const AutocompleteInput = ({
     [selectedValues],
   );
 
-  const filteredOptions = options.filter((option) =>
-    (filterOptions ? filterOptions : defaultFilterOptions)(option, searchValue),
-  );
+  const canCreate = freeSolo && !options.some(defaultOptionEquals(searchValue)) && searchValue.trim() !== "";
+
+  const filteredOptions = options
+    .filter((option) =>
+      (filterOptions ? filterOptions : defaultFilterOptions)(
+        option,
+        searchValue,
+      ),
+    )
+    .concat(
+      canCreate
+        ? [{ value: searchValue.trim(), label: `Create "${searchValue}"`, key: "createTagOption" }]
+        : [],
+    );
+
+  // dispatches selected value update between controlled and uncontrolled
+  const setValues = (values: string[]) => {
+    if (!controlled) {
+      setSelectedValues(values);
+      return;
+    }
+    if (!multiple) onValueChange(values[0]);
+    if (multiple) onValueChange(values);
+  };
 
   const handleSelectOption = (option: AutocompleteOption) => () => {
+    if (!options.some(o => o.value === option.value)) {
+      setLocalOptions([
+        ...localOptions,
+        { value: option.value.trim(), label: option.value },
+      ]);
+    }
+
     if (multiple) {
       if (selectedValues.includes(option.value)) {
         setValues(selectedValues.filter((v) => v !== option.value));
@@ -153,7 +194,7 @@ export const AutocompleteInput = ({
     }
 
     let next = activeElementIndex + 1;
-    if (filteredOptions.length == next) next = 0;
+    if (filteredOptions.length <= next) next = 0;
     setActiveElementIndex(next);
     return true;
   });
@@ -230,7 +271,7 @@ export const AutocompleteInput = ({
         >
           {filteredOptions.map((option) => (
             <ComboboxItem
-              key={option.value}
+              key={option.key ?? option.value}
               value={option.value}
               selected={selectedValues.includes(option.value)}
               highlighted={filteredOptions[activeElementIndex] === option}
@@ -240,7 +281,6 @@ export const AutocompleteInput = ({
               {selectedValues.includes(option.value) && <IconCheck />}
             </ComboboxItem>
           ))}
-
           {filteredOptions.length === 0 && <StyledComboboxEmpty />}
         </ComboboxList>
       </ComboboxPopover>

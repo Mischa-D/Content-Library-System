@@ -152,6 +152,7 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
               value={tags}
               onValueChange={setTags}
               options={tagOptions ?? []}
+              freeSolo
               multiple={true}
             />
           )}

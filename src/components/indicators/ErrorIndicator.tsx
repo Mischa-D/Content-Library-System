@@ -6,5 +6,5 @@ export const ErrorIndicator = ({
   error: Error | ServiceError | null;
 }) => {
   if (!error) return <></>;
-  return <div>Error: {error.toString()}</div>;
+  return <div>Error: {JSON.stringify(error)}</div>;
 };
