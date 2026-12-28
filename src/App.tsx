@@ -58,7 +58,7 @@ function App() {
           </SidebarGroup>
         </SidebarContent>
       </Sidebar>
-      <div style={{ width: "100%" }}>
+      <div style={{ width: "100%", overflowY: "auto", height: "100dvh" }}>
         <Outlet />
       </div>
     </div>

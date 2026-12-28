@@ -36,9 +36,8 @@ export const SidebarRoot = styled.div({
   display: "flex",
   flexDirection: "column",
   flexShrink: 0,
+  overflowY: "auto",
   height: "100dvh",
-  position: "sticky",
-  top: 0,
 });
 
 export const SidebarContainer = styled.div<SidebarVisualProps>(
