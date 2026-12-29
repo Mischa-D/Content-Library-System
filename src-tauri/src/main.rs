@@ -2,14 +2,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod db;
-mod metadata_fetcher;
 mod service;
 mod storage;
 
 use db::connection::establish_connection;
 use db::migrations::run_migrations;
 use db::repository::Storage;
-use service::*;
+use service::service::*;
 use storage::AssetManager;
 
 use std::path::PathBuf;
