@@ -14,7 +14,7 @@ export const commands = {
 	updateTags: (itemId: number, tags: string[]) => typedError<ItemDto, ServiceError>(__TAURI_INVOKE("update_tags", { itemId, tags })),
 	createCollection: (name: string) => typedError<CollectionDto, ServiceError>(__TAURI_INVOKE("create_collection", { name })),
 	deleteCollection: (collectionId: number) => typedError<null, ServiceError>(__TAURI_INVOKE("delete_collection", { collectionId })),
-	searchTags: (search: string | null, limit: number | null, offset: number | null) => typedError<TagDto[], ServiceError>(__TAURI_INVOKE("search_tags", { search, limit, offset })),
+	searchTags: (params: Paginated<Search>) => typedError<Page<TagDto>, ServiceError>(__TAURI_INVOKE("search_tags", { params })),
 };
 
 /* Types */
@@ -47,6 +47,29 @@ export type ItemFilterDto = {
 	search: string | null,
 	page: number,
 	page_size: number,
+};
+
+export type Page<T> = {
+	data: T[],
+} & PageMeta;
+
+export type PageMeta = {
+	offset: number,
+	limit: number,
+	count: number,
+	total: number,
+	has_next_page: boolean,
+};
+
+export type Paginated<T> = T & Pagination;
+
+export type Pagination = {
+	offset: number | null,
+	limit: number | null,
+};
+
+export type Search = {
+	search: string | null,
 };
 
 export type ServiceError = { type: "NotFound" } | { type: "Validation"; message: string } | { type: "Storage"; message: string } | { type: "Metadata"; message: string } | { type: "Internal"; message: string };

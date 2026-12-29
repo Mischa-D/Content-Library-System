@@ -2,7 +2,8 @@ use crate::AppState;
 use crate::db::errors::StorageError;
 use crate::db::models::{Item, NewItem};
 use crate::db::repository::Storage;
-use crate::metadata_fetcher::MetadataFetcher;
+use crate::service::metadata_fetcher::MetadataFetcher;
+use crate::service::pagination::{Page, Paginated};
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::collections::HashSet;
@@ -368,25 +369,31 @@ pub async fn search_items(
     Ok(dtos)
 }
 
+#[derive(Debug, Type, Serialize, Deserialize)]
+pub struct Search {
+    pub search: Option<String>,
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn search_tags(
-    search: Option<String>,
-    limit: Option<u32>,
-    offset: Option<u32>,
+    params: Paginated<Search>,
     state: State<'_, AppState>,
-) -> Result<Vec<TagDto>, ServiceError> {
-    let query = search.as_deref().map(str::trim);
+) -> Result<Page<TagDto>, ServiceError> {
+    let query = params.data.search.as_deref().map(str::trim);
 
-    let limit = limit.unwrap_or(50).clamp(1, 200) as i64;
-    let offset = offset.unwrap_or(0).max(0) as i64;
+    let limit = params.pagination.limit.unwrap_or(50).clamp(1, 200) as i64;
+    let offset = params.pagination.offset.unwrap_or(0).max(0) as i64;
     let tags = state
         .storage
         .search_tags_paginated(query.as_deref(), limit, offset)
         .await?;
 
+    let total = tags.first().map(|t| t.total).unwrap_or(0);
+
     let dtos = tags
         .into_iter()
+        .map(|t| t.data)
         .map(|tag| {
             Ok(TagDto {
                 id: convert_id(tag.id)?,
@@ -395,7 +402,7 @@ pub async fn search_tags(
         })
         .collect::<Result<Vec<_>, ServiceError>>()?;
 
-    Ok(dtos)
+    Ok(Page::new(dtos, limit as u32, offset as u32, total as u32))
 }
 
 #[tauri::command]

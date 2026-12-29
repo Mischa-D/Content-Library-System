@@ -1,5 +1,25 @@
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
+use sqlx::{FromRow, Row, sqlite::SqliteRow};
+
+#[derive(Serialize, Deserialize)]
+pub struct WithTotal<T> {
+    #[serde(flatten)]
+    pub data: T,
+
+    pub total: i64,
+}
+
+impl<'r, T> FromRow<'r, SqliteRow> for WithTotal<T>
+where
+    T: FromRow<'r, SqliteRow>,
+{
+    fn from_row(row: &'r SqliteRow) -> Result<Self, sqlx::Error> {
+        Ok(Self {
+            data: T::from_row(row)?,
+            total: row.try_get("total")?,
+        })
+    }
+}
 
 #[derive(Debug, Serialize, Deserialize, FromRow)]
 pub struct Asset {
@@ -46,5 +66,3 @@ pub struct NewItem {
     pub source: String,
     pub preview_asset_id: Option<i64>,
 }
-
-

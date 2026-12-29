@@ -24,7 +24,7 @@ import {
 } from "@/utils/validation/nonEmptyValidator.ts";
 import { UrlString } from "@/utils/validation/urlValidator.ts";
 import { useCreateItemMutation } from "@/queries/items.ts";
-import { useGetTagsQuery } from "@/queries/tags.ts";
+import { useGetTagsQueryInfinite } from "@/queries/tags.ts";
 
 interface ItemCreateDialogProps {
   setOpen: (open: boolean) => void;
@@ -32,11 +32,7 @@ interface ItemCreateDialogProps {
 
 export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
   const { data: collectionsData } = useGetCollectionsQuery({ search: null });
-  const { data: tagsData } = useGetTagsQuery({
-    search: null,
-    limit: null,
-    offset: null,
-  });
+  const tagsQuery = useGetTagsQueryInfinite({ search: null });
 
   const { mutate: createItem } = useCreateItemMutation();
 
@@ -65,14 +61,14 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
     }));
   }, [collectionsData]);
 
-  const tagOptions: AutocompleteOption[] | undefined = useMemo(() => {
-    if (!isOk(tagsData)) return;
-
-    return tagsData.data.map((tag) => ({
+  const tagOptions: AutocompleteOption[] | undefined = useMemo(
+    () =>
+      tagsQuery.data.map((tag) => ({
       label: tag.name,
       value: tag.name,
-    }));
-  }, [tagsData]);
+      })),
+    [tagsQuery.data],
+  );
 
   const fieldValidation =
     (...validate: Validator[]) =>

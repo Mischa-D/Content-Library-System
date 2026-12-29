@@ -1,6 +1,8 @@
 import { ServiceError } from "@/bindings.ts";
 import { UseQueryResult } from "@tanstack/react-query";
 
+export type ServiceResponse<T> = OkResponse<T> | ErrorResponse;
+
 interface OkResponse<T> {
   status: "ok";
   data: T;

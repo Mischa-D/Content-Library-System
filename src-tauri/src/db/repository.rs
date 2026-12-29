@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::db::connection::DbPool;
 use crate::db::errors::{StorageError, StorageResult};
-use crate::db::models::{Asset, Collection, Item, NewItem, Tag};
+use crate::db::models::{Asset, Collection, Item, NewItem, Tag, WithTotal};
 use crate::storage::AssetManager;
 use sqlx::{QueryBuilder, Sqlite};
 
@@ -521,13 +521,10 @@ impl Storage {
         search: Option<&str>,
         offset: i64,
         limit: i64,
-    ) -> StorageResult<Vec<Tag>> {
-        let offset = offset.max(0);
-        let limit = if limit <= 0 { 50 } else { limit };
-
+    ) -> StorageResult<Vec<WithTotal<Tag>>> {
         let mut builder = QueryBuilder::<Sqlite>::new(
             "
-            SELECT id, name \
+            SELECT id, name, COUNT (*) OVER() AS total \
             FROM tags \
         ",
         );
@@ -547,7 +544,7 @@ impl Storage {
             .push_bind(offset);
 
         let tags = builder
-            .build_query_as::<Tag>()
+            .build_query_as::<WithTotal<Tag>>()
             .fetch_all(&*self.pool)
             .await?;
 
