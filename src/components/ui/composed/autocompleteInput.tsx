@@ -15,7 +15,9 @@ import {
 } from "../styledComponents/ComboboxPrimitives.tsx";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Key, useKeyEvent } from "@/components/hooks/useKeyEvent.ts";
-import { IconCheck } from "@tabler/icons-react";
+import { IconCheck, IconCirclePlus } from "@tabler/icons-react";
+
+const CREATE_OPTION_KEY = "createOption";
 
 export type AutocompleteOption = {
   value: string;
@@ -117,7 +119,7 @@ export const AutocompleteInput = ({
     );
     if (stillSelectedLocalOptions === localOptions) return;
     setLocalOptions(stillSelectedLocalOptions);
-    setActiveElementIndex(0)
+    setActiveElementIndex(0);
   });
   useEffect(pruneLocalOptions, [selectedValues]);
 
@@ -134,7 +136,10 @@ export const AutocompleteInput = ({
     [selectedValues],
   );
 
-  const canCreate = freeSolo && !options.some(defaultOptionEquals(searchValue)) && searchValue.trim() !== "";
+  const canCreate =
+    freeSolo &&
+    !options.some(defaultOptionEquals(searchValue)) &&
+    searchValue.trim() !== "";
 
   const filteredOptions = options
     .filter((option) =>
@@ -145,7 +150,13 @@ export const AutocompleteInput = ({
     )
     .concat(
       canCreate
-        ? [{ value: searchValue.trim(), label: `Create "${searchValue}"`, key: "createTagOption" }]
+        ? [
+            {
+              value: searchValue.trim(),
+              label: `Create "${searchValue}"`,
+              key: CREATE_OPTION_KEY,
+            },
+          ]
         : [],
     );
 
@@ -160,7 +171,7 @@ export const AutocompleteInput = ({
   };
 
   const handleSelectOption = (option: AutocompleteOption) => () => {
-    if (!options.some(o => o.value === option.value)) {
+    if (!options.some((o) => o.value === option.value)) {
       setLocalOptions([
         ...localOptions,
         { value: option.value.trim(), label: option.value },
@@ -277,7 +288,10 @@ export const AutocompleteInput = ({
               highlighted={filteredOptions[activeElementIndex] === option}
               onClick={handleSelectOption(option)}
             >
-              {option.label}{" "}
+              <span style={{ alignItems: "center", display: "flex", gap: 8 }}>
+                {option.key === CREATE_OPTION_KEY && <IconCirclePlus />}
+                {option.label}{" "}
+              </span>
               {selectedValues.includes(option.value) && <IconCheck />}
             </ComboboxItem>
           ))}
