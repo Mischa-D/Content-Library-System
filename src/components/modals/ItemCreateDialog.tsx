@@ -23,7 +23,7 @@ import {
   NonEmptySelect,
 } from "@/utils/validation/nonEmptyValidator.ts";
 import { UrlString } from "@/utils/validation/urlValidator.ts";
-import { useCreateItemMutation } from "@/queries/items.ts";
+import { useCreateItemMutation, useResetItemPages } from "@/queries/items.ts";
 import { useGetTagsQueryInfinite } from "@/queries/tags.ts";
 
 interface ItemCreateDialogProps {
@@ -34,6 +34,7 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
   const { data: collectionsData } = useGetCollectionsQuery({ search: null });
   const tagsQuery = useGetTagsQueryInfinite({ search: null });
 
+  const resetItemPages = useResetItemPages();
   const { mutate: createItem } = useCreateItemMutation();
 
   const [collectionId, setCollectionId] = useState<string | null>(null);
@@ -64,11 +65,23 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
   const tagOptions: AutocompleteOption[] | undefined = useMemo(
     () =>
       tagsQuery.data?.map((tag) => ({
-      label: tag.name,
-      value: tag.name,
+        label: tag.name,
+        value: tag.name,
       })),
     [tagsQuery.data],
   );
+
+  const onCreate = () => {
+    createItem(
+      { url, tags, collection: Number(collectionId) },
+      {
+        onSuccess: () => {
+          resetItemPages();
+          setOpen(false);
+        },
+      },
+    );
+  };
 
   const fieldValidation =
     (...validate: Validator[]) =>
@@ -147,7 +160,7 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
               inputId={id}
               value={tags}
               onValueChange={setTags}
-              options={tagOptions ?? []}
+              options={tagOptions ?? []} // TODO: integrate infinite query loading of the options
               freeSolo
               multiple={true}
             />
@@ -161,9 +174,7 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
             Close
           </Button>
           <Button
-            onClick={() =>
-              createItem({ url, tags, collection: Number(collectionId) })
-            }
+            onClick={onCreate}
             disabled={
               !url || Object.values(errors).filter((v) => v).length != 0
             }
