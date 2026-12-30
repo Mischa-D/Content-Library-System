@@ -1,20 +1,18 @@
-import { DefinedUseInfiniteQueryResult } from "@tanstack/react-query";
+import { UseInfiniteQueryResult } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef } from "react";
 import { LoadingIndicator } from "./indicators/LoadingIndicator.tsx";
 import { ErrorIndicator } from "./indicators/ErrorIndicator.tsx";
-import { queryError, ServiceResponse } from "@/queries/queryGuards.ts";
+import { QueryError } from "@/queries/queryGuards.ts";
 
-export const InfiniteQueryLoader = (
-  margin: string = "100px",
-  {
-    fetchNextPage,
-    isFetching,
-    hasNextPage,
-    data,
-    status,
-    error,
-  }: DefinedUseInfiniteQueryResult<ServiceResponse<any>>,
-) => {
+interface InfiniteQueryLoaderProps {
+  margin?: string;
+  query: UseInfiniteQueryResult<any, QueryError>;
+}
+
+export const InfiniteQueryLoader = ({
+  margin = "100px",
+  query: { fetchNextPage, isFetching, hasNextPage, error },
+}: InfiniteQueryLoaderProps) => {
   const loadTrigger = useRef<HTMLDivElement>(null);
   const loadMore = useCallback(() => {
     if (isFetching || !hasNextPage) return;
@@ -34,12 +32,10 @@ export const InfiniteQueryLoader = (
     return () => observer.disconnect();
   }, []);
 
-  const combinedError = queryError({ data, status, error });
-
   return (
     <div ref={loadTrigger}>
       {isFetching && <LoadingIndicator />}
-      {combinedError && <ErrorIndicator error={combinedError} />}
+      {error && <ErrorIndicator error={error} />}
     </div>
   );
 };

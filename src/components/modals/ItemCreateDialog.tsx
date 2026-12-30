@@ -63,7 +63,7 @@ export const ItemCreateDialog = ({ setOpen }: ItemCreateDialogProps) => {
 
   const tagOptions: AutocompleteOption[] | undefined = useMemo(
     () =>
-      tagsQuery.data.map((tag) => ({
+      tagsQuery.data?.map((tag) => ({
       label: tag.name,
       value: tag.name,
       })),

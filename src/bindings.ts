@@ -8,7 +8,7 @@ export const commands = {
 	addItemManual: (url: string, tags: string[], collections: number[]) => typedError<ItemDto, ServiceError>(__TAURI_INVOKE("add_item_manual", { url, tags, collections })),
 	removeItem: (itemId: number) => typedError<null, ServiceError>(__TAURI_INVOKE("remove_item", { itemId })),
 	getCollections: (search: string | null) => typedError<CollectionDto[], ServiceError>(__TAURI_INVOKE("get_collections", { search })),
-	getItems: (filter: ItemFilterDto) => typedError<ItemDto[], ServiceError>(__TAURI_INVOKE("get_items", { filter })),
+	getItems: (filter: Paginated<ItemFilterDto>) => typedError<Page<ItemDto>, ServiceError>(__TAURI_INVOKE("get_items", { filter })),
 	searchItems: (query: string, limit: number | null) => typedError<ItemDto[], ServiceError>(__TAURI_INVOKE("search_items", { query, limit })),
 	/**  Replace tags on an item by name */
 	updateTags: (itemId: number, tags: string[]) => typedError<ItemDto, ServiceError>(__TAURI_INVOKE("update_tags", { itemId, tags })),
@@ -45,8 +45,6 @@ export type ItemFilterDto = {
 	collection_id: number | null,
 	tags: string[],
 	search: string | null,
-	page: number,
-	page_size: number,
 };
 
 export type Page<T> = {

@@ -1,6 +1,6 @@
 use crate::AppState;
 use crate::db::errors::StorageError;
-use crate::db::models::{Item, NewItem};
+use crate::db::models::{Item, NewItem, WithTotal};
 use crate::db::repository::Storage;
 use crate::service::metadata_fetcher::MetadataFetcher;
 use crate::service::pagination::{Page, Paginated};
@@ -16,8 +16,6 @@ pub struct ItemFilterDto {
     pub collection_id: Option<i32>,
     pub tags: Vec<String>,
     pub search: Option<String>,
-    pub page: u32,
-    pub page_size: u32,
 }
 
 #[derive(Debug, Type, Serialize, Deserialize)]
@@ -106,6 +104,10 @@ fn normalize_tag_values(tags: Vec<String>) -> Vec<String> {
 
 fn convert_id(value: i64) -> Result<i32, ServiceError> {
     i32::try_from(value).map_err(|_| ServiceError::Internal("ID value exceeds 32-bit range".into()))
+}
+
+fn get_total<T>(entries: &Vec<WithTotal<T>>) -> u32 {
+   entries.first().map(|t| t.total).unwrap_or(0) as u32
 }
 
 async fn item_to_dto(storage: &Storage, item: Item) -> Result<ItemDto, ServiceError> {
@@ -315,35 +317,36 @@ pub async fn get_collections(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_items(
-    filter: ItemFilterDto,
+    filter: Paginated<ItemFilterDto>,
     state: State<'_, AppState>,
-) -> Result<Vec<ItemDto>, ServiceError> {
-    let page = filter.page;
-    let page_size = match filter.page_size {
-        0 => 50,
-        size => size.min(200),
-    };
-    let offset = (page as i64).saturating_mul(page_size as i64);
-    let tags = normalize_tag_values(filter.tags);
-    let search = filter.search.filter(|s| !s.trim().is_empty());
+) -> Result<Page<ItemDto>, ServiceError> {
+    let limit = filter.pagination.limit.unwrap_or(50).clamp(1, 200) as i64;
+    let offset = filter.pagination.offset.unwrap_or(0).max(0) as i64;
+
+    let tags = normalize_tag_values(filter.data.tags);
+    let search = filter.data.search.filter(|s| !s.trim().is_empty());
 
     let items = state
         .storage
         .query_items(
-            filter.collection_id.map(|id| id as i64),
+            filter.data.collection_id.map(|id| id as i64),
             tags,
             search.as_deref(),
             offset,
-            page_size as i64,
+            limit,
         )
         .await?;
 
+    let total = get_total(&items);
+
     let mut dtos = Vec::with_capacity(items.len());
     for item in items {
-        dtos.push(item_to_dto(&state.storage, item).await?);
+        if let Ok(ok_item) = item_to_dto(&state.storage, item.data).await {
+            dtos.push(ok_item);
+        }
     }
 
-    Ok(dtos)
+    Ok(Page::new(dtos, limit as u32, offset as u32, total))
 }
 
 #[tauri::command]
@@ -389,7 +392,7 @@ pub async fn search_tags(
         .search_tags_paginated(query.as_deref(), limit, offset)
         .await?;
 
-    let total = tags.first().map(|t| t.total).unwrap_or(0);
+    let total = get_total(&tags);
 
     let dtos = tags
         .into_iter()
@@ -402,7 +405,7 @@ pub async fn search_tags(
         })
         .collect::<Result<Vec<_>, ServiceError>>()?;
 
-    Ok(Page::new(dtos, limit as u32, offset as u32, total as u32))
+    Ok(Page::new(dtos, limit as u32, offset as u32, total))
 }
 
 #[tauri::command]

@@ -421,9 +421,9 @@ impl Storage {
         search: Option<&str>,
         offset: i64,
         limit: i64,
-    ) -> StorageResult<Vec<Item>> {
+    ) -> StorageResult<Vec<WithTotal<Item>>> {
         let mut builder = QueryBuilder::<Sqlite>::new(
-            "SELECT i.id, i.url, i.title, i.media_type, i.source, i.created_at, i.preview_asset_id FROM items i \
+            "SELECT i.id, i.url, i.title, i.media_type, i.source, i.created_at, i.preview_asset_id, COUNT(*) OVER() AS total FROM items i \
              LEFT JOIN collection_items ci ON i.id = ci.item_id \
              LEFT JOIN item_tags it ON i.id = it.item_id \
              LEFT JOIN tags t ON t.id = it.tag_id \
@@ -477,7 +477,7 @@ impl Storage {
             .push_bind(offset);
 
         let items = builder
-            .build_query_as::<Item>()
+            .build_query_as::<WithTotal<Item>>()
             .fetch_all(&*self.pool)
             .await?;
         Ok(items)

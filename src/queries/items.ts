@@ -1,11 +1,12 @@
 import { commands, ItemFilterDto } from "@/bindings.ts";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
+import { usePaginatedQuery } from "./pagination.ts";
 
-export const useGetItemsQuery = (filter: ItemFilterDto) =>
-  useQuery({
-    queryKey: ["items", filter],
-    queryFn: () => commands.getItems(filter),
-  });
+export const useGetItemsQueryInfinite = (filter: ItemFilterDto) =>
+  usePaginatedQuery(
+    ({ pageParam }) => commands.getItems({ ...filter, offset: pageParam, limit: 20 }),
+    ["items", filter],
+  );
 
 // TODO: Is there a point in allowing one item in multiple collections? For now, UI only supports one per.
 export const useCreateItemMutation = () =>

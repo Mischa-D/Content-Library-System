@@ -3,6 +3,8 @@ import { UseQueryResult } from "@tanstack/react-query";
 
 export type ServiceResponse<T> = OkResponse<T> | ErrorResponse;
 
+export type QueryError = ServiceError | Error;
+
 interface OkResponse<T> {
   status: "ok";
   data: T;
@@ -26,7 +28,7 @@ export const queryError = <Data>({
 }: Pick<
   UseQueryResult<OkResponse<Data> | ErrorResponse>,
   "data" | "error" | "status"
->) => {
+>): QueryError | null => {
   if (status === "error") return error;
 
   if (status === "success" && data && !isOk(data)) return data.error;
